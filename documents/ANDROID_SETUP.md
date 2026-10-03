@@ -75,6 +75,7 @@ android/app/src/main/java/com/tubelimiter/app/
 ├── diagnostics/   # 동기화 진단 링버퍼 (SyncDiagnostics)
 ├── gamification/  # 스트릭/XP/레벨 순수 함수 (확장 lib/gamification.js 포팅)
 ├── limit/         # 한도/알람/차단/예약 판정 순수 함수 (BlockDecision, AlarmRules, ScheduleRules)
+├── locale/        # 앱 내 언어 선택 (AppLanguage, AppLocales)
 ├── permission/    # 권한 상태 체크
 ├── service/       # UsageMonitorService(폴링 루프), BootReceiver
 ├── sync/          # Supabase 업서트/머지 (SyncRepository, RemoteModels, UsageMerge)
@@ -83,7 +84,8 @@ android/app/src/main/java/com/tubelimiter/app/
 
 android/app/src/main/res/
 ├── values/        # strings.xml (한국어, default)
-└── values-en/     # strings.xml (영어)
+├── values-en/     # strings.xml (영어)
+└── xml/           # locales_config.xml (기기 설정 > 앱 > 언어에 뜰 목록)
 ```
 
 판정 로직(`limit/`, `gamification/`, `usage/DayWindow.kt`, `data/Encoding.kt`, `diagnostics/`, `sync/UsageMerge.kt`)은 전부 순수 함수 — 실기기 없이 `test/`에서 검증됨.
@@ -105,6 +107,15 @@ android/app/src/main/res/
 - 개수가 들어가는 문구는 문자열을 이어붙이지 말고 `plurals`를 쓴다.
 - **순수 함수는 문구가 아니라 리소스 id나 enum을 돌려준다** (`BlockReason.messageRes()`, `diagnosticKindLabelRes()`, `CredentialError.asAuthMessage()`, `staleSyncWarning()`의 `SyncWarning`). 유닛 테스트는 `Context`가 없어 안드로이드 리소스를 못 읽으므로, 판정 함수가 문구를 만들어 돌려주는 순간 그 함수는 테스트할 수 없게 된다. 문구는 Compose 화면에서 붙인다. 배경은 [MOBILE_PLAN.md](MOBILE_PLAN.md)의 "구현 메모".
 - 확장 쪽 대응 규칙은 [extension/README.md](../extension/README.md)의 "다국어(i18n)".
+
+### 앱 내 언어 선택
+
+설정 화면 "언어" 카드에서 기기 언어 따름 / 한국어 / English를 고른다. 이 기기만의 표시 설정이라 서버에 안 올라간다.
+
+- **API 33+**: 시스템 앱별 언어(`LocaleManager`)에 맡긴다. 앱 전체(감시 서비스 알림·차단 오버레이 포함)에 적용되고, 기기 설정 > 앱 > TubeLimiter > 언어에서 바꾼 값과 같은 값이다.
+- **API 26~32**: `SharedPreferences`에 저장하고, `MainActivity`·`UsageMonitorService`의 `attachBaseContext`에서 `AppLocales.wrap`으로 입힌다. 바꾸면 액티비티를 다시 만들고 떠 있는 감시 서비스를 재시작한다.
+- 앱 번들은 언어 split을 꺼뒀다(`app/build.gradle.kts`의 `bundle.language.enableSplit = false`). 켜면 Play가 기기 언어 리소스만 내려줘서 다른 언어를 골라도 문구가 바뀌지 않는다.
+- **언어를 늘릴 때**는 `res/values-xx/strings.xml`, `locale/AppLanguage.kt`의 항목, `res/xml/locales_config.xml` 셋을 같이 늘린다.
 
 ## 동기화 진단 로그
 

@@ -212,6 +212,8 @@
     <string name="settings_schedule_start">From</string>
     <string name="settings_schedule_end">To</string>
     <string name="settings_schedule_remove">Remove</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Device language</string>
     <string name="settings_diagnostics_title">Sync status</string>
     <string name="settings_diagnostics_never">never</string>
     <string name="settings_diagnostics_summary_ok">Last success %1$s · no failures</string>

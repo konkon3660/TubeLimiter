@@ -51,6 +51,7 @@ import com.tubelimiter.app.limit.LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
+import com.tubelimiter.app.locale.AppLanguage
 import com.tubelimiter.app.usage.formatDuration
 
 private val ALARM_INTERVAL_PRESETS = listOf(0, 10, 30, 60)
@@ -96,6 +97,9 @@ fun SettingsScreen(
     diagnosticEvents: List<DiagnosticEvent>,
     onClearDiagnostics: () -> Unit,
     onCopyDiagnostics: () -> Unit,
+    /** 이 기기의 화면 언어. 계정에 묶이지 않는 로컬 표시 설정이다 ([AppLanguage]). */
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmDeleteAccount by remember { mutableStateOf(false) }
@@ -401,6 +405,15 @@ fun SettingsScreen(
             ) { Text(stringResource(R.string.settings_schedule_add)) }
         }
 
+        SettingsCard(stringResource(R.string.settings_language)) {
+            ChipRow(
+                options = AppLanguage.entries.toList(),
+                selected = language,
+                label = { stringResource(languageLabelRes(it)) },
+                onSelect = onLanguageChange,
+            )
+        }
+
         // 접힌 채로 두는 건 평소엔 볼 일이 없어서고, 접힌 헤더에 요약 한 줄을 남기는 건
         // 펼치지 않아도 "마지막 성공이 언제였나"는 보이게 하려는 것.
         DiagnosticsCard(
@@ -675,6 +688,16 @@ private fun hardcoreViolationLabelRes(violation: HardcoreViolation): Int = when 
     HardcoreViolation.LIMIT_MODE -> R.string.settings_hardcore_violation_limit_mode
     HardcoreViolation.EMERGENCY -> R.string.settings_hardcore_violation_emergency
     HardcoreViolation.SCHEDULE -> R.string.settings_hardcore_violation_schedule
+}
+
+/**
+ * 언어 이름은 그 언어로 적는다(한국어 화면에서도 "English"). 지금 화면 언어를 못 읽는 사람이
+ * 자기 언어를 찾아 돌아갈 수 있어야 해서다. 그래서 두 이름은 번역하지 않는 문자열이다.
+ */
+private fun languageLabelRes(language: AppLanguage): Int = when (language) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system
+    AppLanguage.KOREAN -> R.string.language_name_korean
+    AppLanguage.ENGLISH -> R.string.language_name_english
 }
 
 @Composable

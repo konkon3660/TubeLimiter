@@ -1,8 +1,10 @@
 package com.tubelimiter.app
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -26,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,7 @@ import com.tubelimiter.app.limit.effectiveEmergencyRemaining
 import com.tubelimiter.app.limit.hardcoreCooldownRemainingMillis
 import com.tubelimiter.app.limit.isScheduleActive
 import com.tubelimiter.app.limit.minutesToMillis
+import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
 import com.tubelimiter.app.permission.allGranted
@@ -91,6 +95,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,7 +158,9 @@ fun AppRoot() {
     var granted by remember { mutableStateOf(checker.snapshot()) }
     var usedMillis by remember { mutableStateOf(0L) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    var tab by remember { mutableStateOf(Tab.HOME) }
+    // 언어를 바꾸면 액티비티가 새로 만들어진다. 그때 홈으로 튕기지 않고 설정 탭에 그대로 있게 저장해 둔다.
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var language by remember { mutableStateOf(AppLocales.current(context)) }
 
     // 권한이 빠졌을 때 홈 경고에서 온보딩으로 돌아가기 위한 스위치. 권한이 실제로 빠져 있으면
     // 아래 `ready`가 이미 false라 온보딩이 뜨지만, 서비스만 알아챈 상태(액티비티 스냅샷이 아직
@@ -583,6 +593,19 @@ fun AppRoot() {
                         context.getString(R.string.settings_diagnostics_copied),
                         Toast.LENGTH_SHORT,
                     ).show()
+                },
+                language = language,
+                onLanguageChange = { selected ->
+                    val activity = context as? Activity
+                    if (activity != null && AppLocales.set(activity, selected)) {
+                        language = selected
+                        // API 33 미만에서는 떠 있는 감시 서비스가 붙을 때 입은 언어로 알림·차단 화면을
+                        // 계속 그린다. 내렸다 올려야 새 언어로 다시 붙는다(33+는 시스템이 알아서 넘겨준다).
+                        if (!AppLocales.systemHandlesLanguage && ready && settings.monitoringEnabled) {
+                            UsageMonitorService.stop(context)
+                            UsageMonitorService.start(context)
+                        }
+                    }
                 },
                 modifier = contentModifier,
             )

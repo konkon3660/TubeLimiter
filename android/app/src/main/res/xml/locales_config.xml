@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    기기 설정 > 앱 > 언어(API 33+)에 이 앱이 뜨게 하고, 거기서 고를 수 있는 목록을 정한다.
+    리소스가 있는 언어와 같아야 한다: 기본 values가 한국어, values-en이 영어.
+    목록을 바꾸면 locale/AppLanguage.kt의 항목도 같이 바꾼다.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="ko" />
+    <locale android:name="en" />
+</locale-config>

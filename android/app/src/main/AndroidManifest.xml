@@ -21,8 +21,10 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TubeLimiter">
+        android:theme="@style/Theme.TubeLimiter"
+        tools:targetApi="33">
 
         <activity
             android:name=".MainActivity"

@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -52,6 +53,7 @@ import com.tubelimiter.app.limit.planEmergencyReset
 import com.tubelimiter.app.limit.planRolloverLimits
 import com.tubelimiter.app.limit.resolveFocusStopTime
 import com.tubelimiter.app.limit.shouldDisableHardcore
+import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
 import com.tubelimiter.app.permission.requiredPermissions
@@ -128,6 +130,21 @@ class UsageMonitorService : Service() {
     private var checkedRestartGap = false
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** 알림·차단 화면도 앱에서 고른 언어로 (API 33 미만 경로, [AppLocales.wrap]). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrap(newBase))
+    }
+
+    /**
+     * API 33+에서 앱 언어를 바꾸면 떠 있는 서비스에도 새 설정이 온다. 알림 문구는 다음 틱에
+     * 저절로 새 언어로 나가지만, 채널 이름은 [onCreate]에서 한 번 등록한 그대로라 같은 id로
+     * 다시 등록해 고친다(같은 id 재등록은 이름·설명만 갱신한다).
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        createChannels()
+    }
 
     override fun onCreate() {
         super.onCreate()
