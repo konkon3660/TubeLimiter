@@ -159,4 +159,6 @@ $$;
 -- null이라 daily_usage.user_id(not null)에서 에러로 막히긴 하지만, 최소 권한 원칙상 애초에
 -- 로그인한 사용자만 부를 수 있게 좁혀둔다.
 revoke execute on function increment_daily_usage(date, bigint, bigint, bigint, integer) from public;
+-- Supabase는 public 스키마 새 함수에 anon에게도 EXECUTE를 직접 grant해서, public 회수만으로는 안 막힌다.
+revoke execute on function increment_daily_usage(date, bigint, bigint, bigint, integer) from anon;
 grant execute on function increment_daily_usage(date, bigint, bigint, bigint, integer) to authenticated;
