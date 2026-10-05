@@ -3,6 +3,8 @@ package com.tubelimiter.app.usage
 import com.tubelimiter.app.usage.UsageTransition.Type.BACKGROUND
 import com.tubelimiter.app.usage.UsageTransition.Type.FOREGROUND
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val MINUTE = 60_000L
@@ -212,5 +214,47 @@ class UsageFoldingTest {
             intervals.sumOf { it.endMillis - it.startMillis },
         )
         assertEquals(35 * MINUTE, unionMillis(intervals))
+    }
+
+    @Test
+    fun `probe sees an app that came up in the recent slice`() {
+        val recent = mapOf(
+            YOUTUBE_PACKAGE to listOf(UsageTransition(10 * MINUTE, FOREGROUND)),
+            YOUTUBE_KIDS_PACKAGE to emptyList(),
+        )
+        assertTrue(anyCameToForeground(recent))
+    }
+
+    @Test
+    fun `probe ignores an app that came up and left again`() {
+        val recent = mapOf(
+            YOUTUBE_PACKAGE to listOf(
+                UsageTransition(10 * MINUTE, FOREGROUND),
+                UsageTransition(11 * MINUTE, BACKGROUND),
+            ),
+        )
+        assertFalse(anyCameToForeground(recent))
+    }
+
+    @Test
+    fun `probe with no new transitions reports nothing came up`() {
+        assertFalse(anyCameToForeground(mapOf(YOUTUBE_PACKAGE to emptyList())))
+        assertFalse(anyCameToForeground(emptyMap()))
+    }
+
+    @Test
+    fun `probe on a recent slice agrees with the full-day check`() {
+        // 하루치 이벤트 중 뒤쪽 일부만 잘라 봐도 결론이 같아야, 확인이 "올라왔다"고 할 때 틱도 같은
+        // 판정을 내린다. 마지막 전환이 구간 안에 있는 한 앞쪽을 버려도 답은 바뀌지 않는다.
+        val day = listOf(
+            UsageTransition(5 * MINUTE, FOREGROUND),
+            UsageTransition(20 * MINUTE, BACKGROUND),
+            UsageTransition(50 * MINUTE, FOREGROUND),
+            UsageTransition(52 * MINUTE, BACKGROUND),
+            UsageTransition(55 * MINUTE, FOREGROUND),
+        )
+        val slice = day.filter { it.timestampMillis >= 51 * MINUTE }
+        assertEquals(isInForeground(day), anyCameToForeground(mapOf(YOUTUBE_PACKAGE to slice)))
+        assertTrue(anyCameToForeground(mapOf(YOUTUBE_PACKAGE to slice)))
     }
 }

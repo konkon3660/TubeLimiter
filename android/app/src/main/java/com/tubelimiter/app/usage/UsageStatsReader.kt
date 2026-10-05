@@ -56,6 +56,16 @@ class UsageStatsReader(context: Context) {
     }
 
     /**
+     * [since] 이후 감시 대상 앱이 화면에 올라왔는지만 본다. [snapshot]과 달리 하루치를 거슬러
+     * 읽지 않고 그 사이 전환만 읽어서, 틱 사이 대기 중에 1초마다 불러도 부담이 없다.
+     */
+    fun cameToForegroundSince(
+        packages: Collection<String>,
+        since: Long,
+        now: Long,
+    ): Boolean = anyCameToForeground(readTransitions(packages, since, now))
+
+    /**
      * 한 번의 [UsageStatsManager.queryEvents]로 여러 패키지를 갈라 담는다. 패키지마다 따로
      * 조회하면 같은 이벤트 스트림을 n번 훑게 되는데, 이 호출은 유튜브가 떠 있는 동안 5초마다
      * 돌기 때문에 그 배수가 그대로 배터리로 간다.

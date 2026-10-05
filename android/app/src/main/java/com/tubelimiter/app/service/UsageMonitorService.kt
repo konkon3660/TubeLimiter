@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -89,6 +91,15 @@ private const val NOTIFICATION_ID = 1
 private const val POLL_ACTIVE_MILLIS = 5_000L
 private const val POLL_IDLE_MILLIS = 30_000L
 
+/**
+ * 유휴 대기 중 "감시 대상 앱이 막 화면에 올라왔나"만 확인하는 간격. 이게 없을 때는 유튜브를
+ * 켜고 다음 유휴 틱까지 평균 15초, 길면 30초를 넘겨서야 차단 화면이 떴다.
+ */
+private const val FOREGROUND_PROBE_MILLIS = 1_000L
+
+/** 전환 이벤트가 타임스탬프보다 살짝 늦게 조회되는 경우를 덮으려고 확인 구간을 이만큼 겹친다. */
+private const val FOREGROUND_PROBE_OVERLAP_MILLIS = 2_000L
+
 /** Guards against a corrupt stored date walking the rollover loop forever. */
 private const val MAX_ROLLOVER_DAYS = 400
 
@@ -112,6 +123,7 @@ class UsageMonitorService : Service() {
     private lateinit var stateStore: AppState
     private lateinit var sync: SyncRepository
     private lateinit var permissionChecker: PermissionChecker
+    private var powerManager: PowerManager? = null
 
     private var nudgeId = 100
     private var lastSettingsPullAt = 0L
@@ -151,6 +163,7 @@ class UsageMonitorService : Service() {
         reader = UsageStatsReader(this)
         overlay = BlockOverlay(this)
         permissionChecker = PermissionChecker(this)
+        powerManager = getSystemService(PowerManager::class.java)
         settingsStore = AppSettings(this)
         stateStore = AppState(this)
         sync = SyncRepository(AuthRepository(this), settingsStore, stateStore)
@@ -175,6 +188,9 @@ class UsageMonitorService : Service() {
 
     private suspend fun monitorLoop() {
         while (scope.isActive) {
+            // 틱 안의 스냅샷은 이 시각 이후에 찍힌다. 대기 중 확인을 여기서부터 시작해야 스냅샷과
+            // 대기 사이(틱 끝의 네트워크 동기화 동안)에 켜진 앱을 놓치지 않는다.
+            val tickStartedAt = System.currentTimeMillis()
             val result = runCatching { tick() }
             result.exceptionOrNull()?.let { error ->
                 Log.e(TAG, "Monitor tick failed", error)
@@ -189,14 +205,54 @@ class UsageMonitorService : Service() {
                     )
                 }
             }
-            delay(result.getOrDefault(POLL_IDLE_MILLIS))
+            if (result.getOrDefault(false)) {
+                delay(POLL_ACTIVE_MILLIS)
+            } else {
+                awaitWatchedAppOrTimeout(since = tickStartedAt, timeoutMillis = POLL_IDLE_MILLIS)
+            }
         }
     }
 
-    /** Mirrors the extension's `handleTick` ordering. Returns the wait before the next tick. */
-    private suspend fun tick(): Long {
+    /**
+     * 다음 정기 틱까지 기다리되, 그 사이 감시 대상 앱이 화면에 올라오면 곧바로 돌아간다.
+     *
+     * 틱 전체(하루치 이벤트 접기, DataStore 쓰기, 네트워크)를 1초마다 돌리는 대신 마지막으로 본
+     * 시점 이후의 전환만 읽는다. 판정 규칙은 틱과 같아서
+     * ([com.tubelimiter.app.usage.anyCameToForeground] 주석) 여기서 "올라왔다"고 하면 이어지는
+     * 틱도 화면에 있다고 보고 차단 화면을 띄운다.
+     *
+     * 화면이 꺼져 있으면 유튜브가 새로 올라올 수 없으니 조회를 건너뛴다. 마감은
+     * [SystemClock.elapsedRealtime] 기준이라 기기가 잠들었다 깨면 곧바로 정기 틱이 돈다.
+     */
+    private suspend fun awaitWatchedAppOrTimeout(since: Long, timeoutMillis: Long) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        var checkedUntil = since
+        while (true) {
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0L) return
+            delay(minOf(remaining, FOREGROUND_PROBE_MILLIS))
+            if (powerManager?.isInteractive == false) continue
+
+            val now = System.currentTimeMillis()
+            // 확인이 넘어져도 정기 틱은 돌아야 한다 — 여기서 던지면 감시 루프가 통째로 끝난다.
+            val cameForward = runCatching {
+                reader.cameToForegroundSince(
+                    packages = watchedPackages(settingsStore.settings.first().watchYouTubeMusic),
+                    since = checkedUntil - FOREGROUND_PROBE_OVERLAP_MILLIS,
+                    now = now,
+                )
+            }.getOrDefault(false)
+            if (cameForward) return
+            checkedUntil = now
+        }
+    }
+
+    /**
+     * Mirrors the extension's `handleTick` ordering, except that the server sync runs last (see
+     * the end of this function). Returns whether a watched app is on screen.
+     */
+    private suspend fun tick(): Boolean {
         val now = System.currentTimeMillis()
-        refreshSettingsFromServer(now)
         val settings = settingsStore.settings.first()
         val today = effectiveDate(now)
         val todayKey = today.toString()
@@ -252,7 +308,6 @@ class UsageMonitorService : Service() {
         advanceFocusMode(now)
         expireEmergency(now)
         val scheduleWindow = checkScheduleTransition(settings, now)
-        refreshDailyUsageSync(now, today, todayKey, snapshot.usedMillis, settings)
 
         // Re-read after the edits above so the block decision sees current state.
         val state = stateStore.state.first()
@@ -308,7 +363,16 @@ class UsageMonitorService : Service() {
         }
 
         updateOngoingNotification(effectiveUsedMillis, limitMillis, reason != null)
-        return if (snapshot.inForeground) POLL_ACTIVE_MILLIS else POLL_IDLE_MILLIS
+
+        // 서버 동기화는 차단 판정이 끝난 **뒤에** 한다. 앞에 있을 때는 유튜브를 감지한 바로 그
+        // 틱에서 설정 pull과 사용량 RPC가 끝나야(느리면 요청마다 타임아웃까지) 차단 화면이 떴다.
+        // 이번 판정은 직전 동기화 결과로 하고, 새로 받은 값은 다음 틱(유튜브가 떠 있으면 5초 뒤)부터
+        // 쓴다. pull이 먼저인 이유: 계정 전환 가드가 pull 안에 있어서, 사용량을 올리기 전에 직전
+        // 계정의 동기화 표식이 지워져 있어야 한다. 사용량 동기화가 쓰는 설정도 pull 뒤의 값이다.
+        refreshSettingsFromServer(now)
+        refreshDailyUsageSync(now, today, todayKey, snapshot.usedMillis, settingsStore.settings.first())
+
+        return snapshot.inForeground
     }
 
     /**

@@ -99,3 +99,13 @@ fun isInForeground(transitions: List<UsageTransition>): Boolean =
         .sortedWith(compareBy({ it.timestampMillis }, { it.type.ordinal }))
         .lastOrNull()
         ?.type == UsageTransition.Type.FOREGROUND
+
+/**
+ * 최근 짧은 구간의 전환만 보고, 감시 대상 중 하나라도 그 구간 안에서 화면에 올라와 있는지.
+ *
+ * 구간 안에 전환이 없는 앱은 "그대로"다 — 직전 틱이 화면에 없다고 봤으면 지금도 없다. 전환이
+ * 있는 앱은 [isInForeground]가 마지막 전환만 보므로, 구간을 짧게 잘라도 하루치 전체를 접은 틱과
+ * 같은 결론이 나온다. 그래서 이 확인이 "올라왔다"고 하면 이어지는 틱도 화면에 있다고 본다.
+ */
+fun anyCameToForeground(recentByPackage: Map<String, List<UsageTransition>>): Boolean =
+    recentByPackage.values.any { isInForeground(it) }
