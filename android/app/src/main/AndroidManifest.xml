@@ -52,6 +52,8 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- 업데이트하면 프로세스가 죽고 감시도 같이 멈춘다. 앱을 다시 열 때까지 비지 않게. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>
