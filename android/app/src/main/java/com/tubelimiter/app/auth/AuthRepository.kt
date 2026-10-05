@@ -24,6 +24,26 @@ private const val TAG = "AuthRepository"
  */
 private const val DELETE_ACCOUNT_FUNCTION = "delete-account"
 
+// The activity, recreated activities and monitor share one session and refresh job. Separate
+// clients keep stale refresh tokens in memory even though they write to the same storage;
+// reusing those tokens can revoke the session and erase the saved login for every consumer.
+// The SDK keeps persistence; no activity context is retained.
+private val sharedAuthClient: SupabaseClient by lazy {
+    createSupabaseClient(
+        supabaseUrl = SUPABASE_URL,
+        supabaseKey = SUPABASE_ANON_KEY,
+    ) {
+        install(Auth) {
+            // The foreground monitor still uploads usage when our activity is hidden by
+            // YouTube. SDK lifecycle callbacks otherwise stop refresh and replace the session
+            // with Initializing on ON_STOP, making every background sync skip its auth guard.
+            enableLifecycleCallbacks = false
+        }
+        install(Postgrest)
+        install(Functions)
+    }
+}
+
 data class AccountState(
     val loading: Boolean = true,
     val email: String? = null,
@@ -42,16 +62,7 @@ sealed interface AuthResult {
 
 class AuthRepository(context: Context) {
 
-    private val client: SupabaseClient = createSupabaseClient(
-        supabaseUrl = SUPABASE_URL,
-        supabaseKey = SUPABASE_ANON_KEY,
-    ) {
-        // auth-kt persists the session on Android by itself, so a restart stays signed in.
-        install(Auth)
-        install(Postgrest)
-        // Only used by deleteAccount(); the plugin signs its requests with the current session.
-        install(Functions)
-    }
+    private val client: SupabaseClient = sharedAuthClient
 
     val postgrest get() = client.postgrest
 

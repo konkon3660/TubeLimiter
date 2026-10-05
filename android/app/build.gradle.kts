@@ -80,6 +80,10 @@ android {
         compose = true
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     // 앱 안에서 언어를 바꿀 수 있으므로(locale/AppLocales.kt) 모든 언어 리소스가 기기에 깔려 있어야
     // 한다. 기본값대로 언어별로 쪼개면 Play는 기기 언어 것만 내려줘서, 한국어 폰에서 English를
     // 골라도 영어 문구가 없어 한국어로 떨어진다.
@@ -111,6 +115,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
 
     // Instrumentation tests (src/androidTest): they need a real Android runtime, so they run
     // via `connectedDebugAndroidTest` on a device/emulator, not with the JVM unit tests.
