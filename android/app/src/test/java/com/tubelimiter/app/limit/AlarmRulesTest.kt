@@ -91,6 +91,20 @@ class AlarmRulesTest {
     }
 
     @Test
+    fun `when both are due only the remaining-time nudge fires`() {
+        // 60분 한도, 10분 주기: 30분을 본 순간 "30분 시청"과 "30분 남음"이 같은 틱에 걸린다.
+        val both = evaluate(previous = null, usedMinutes = 30, intervalMinutes = 10)
+        assertEquals(listOf(AlarmMessage.RemainingMinutes(30)), both.messages)
+
+        // 건너뛴 주기 알림이 다음 틱에 뒤늦게 혼자 뜨지 않고, 다음 경계에서는 그대로 뜬다.
+        assertFalse(evaluate(previous = both.state, usedMinutes = 30, intervalMinutes = 10).changed)
+        assertEquals(
+            listOf(AlarmMessage.WatchedMinutes(40)),
+            evaluate(previous = both.state, usedMinutes = 40, intervalMinutes = 10).messages,
+        )
+    }
+
+    @Test
     fun `yesterday's bookkeeping does not suppress today's alarms`() {
         val yesterday = AlarmState("2026-09-01", notifiedMilestones = setOf(30, 10, 5, 1))
         val outcome = evaluate(previous = yesterday, usedMinutes = 35)

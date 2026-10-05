@@ -139,11 +139,19 @@ test('어제 장부는 버리고 오늘치로 새로 시작한다', () => {
   };
   const result = evaluate(yesterday, { usedMs: 30 * MIN, limitMs: 60 * MIN, intervalMinutes: 10 });
   assert.equal(result.state.date, TODAY);
-  // 어제 이미 알린 30분 마일스톤이 오늘 다시 울려야 한다.
-  assert.deepEqual(
-    result.notifications.map((n) => n.kind),
-    ['interval', 'milestone']
-  );
+  // 어제 이미 알린 30분 마일스톤이 오늘 다시 울려야 한다. (같은 틱의 30분 주기 알림은 아래 규칙대로 빠진다.)
+  assert.deepEqual(kinds(result), ['milestone']);
+});
+
+test('주기 알림과 남은 시간 알림이 같은 틱에 걸리면 남은 시간 알림만 뜬다', () => {
+  // 한도 60분, 10분 주기: 30분을 본 순간 "30분 시청"과 "30분 남음"이 겹친다.
+  const inputs = { limitMs: 60 * MIN, intervalMinutes: 10 };
+  const both = evaluate(null, { ...inputs, usedMs: 30 * MIN });
+  assert.deepEqual(both.notifications, [{ kind: ALARM_KIND.milestone, minutes: 30 }]);
+
+  // 건너뛴 주기 알림이 다음 틱에 뒤늦게 혼자 뜨지 않고, 다음 경계에서는 그대로 뜬다.
+  assert.equal(evaluate(both.state, { ...inputs, usedMs: 30 * MIN }).changed, false);
+  assert.deepEqual(kinds(evaluate(both.state, { ...inputs, usedMs: 40 * MIN })), ['interval']);
 });
 
 test('예약 차단 10분 전 알림은 10분 이내일 때만, 하루 한 번만 뜬다', () => {

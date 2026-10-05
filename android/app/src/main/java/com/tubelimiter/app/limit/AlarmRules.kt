@@ -88,6 +88,10 @@ fun evaluateAlarms(
         }
         if (due.isNotEmpty()) {
             state = state.copy(notifiedMilestones = state.notifiedMilestones + due)
+            // 같은 틱에 둘 다 걸리면(한도 60분·10분 주기에서 30분째) 남은 시간 알림만 띄운다 — 더
+            // 급한 쪽이다. 주기 장부는 위에서 이미 넘겼으므로 빠진 주기 알림이 다음 틱에 뒤늦게
+            // 혼자 뜨지 않는다. 확장 `evaluateAlarms`와 같은 규칙.
+            messages.removeAll { it is AlarmMessage.WatchedMinutes }
             due.forEach { messages += AlarmMessage.RemainingMinutes(it) }
         }
     }

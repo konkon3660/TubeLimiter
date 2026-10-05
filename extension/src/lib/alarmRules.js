@@ -69,7 +69,7 @@ export function evaluateAlarms(
   } = {}
 ) {
   const state = restoreState(previous, date);
-  const notifications = [];
+  let notifications = [];
   let changed = false;
 
   if (intervalMinutes > 0) {
@@ -98,6 +98,13 @@ export function evaluateAlarms(
         notifications.push({ kind: ALARM_KIND.milestone, minutes });
       }
     }
+  }
+
+  // 같은 틱에 둘 다 걸리면(한도 60분·10분 주기에서 30분째) 남은 시간 알림만 띄운다 — 두 개가
+  // 한꺼번에 울리면 시끄럽기만 하고, 더 급한 쪽은 남은 시간이다. 주기 장부는 위에서 이미
+  // 넘겼으므로 빠진 주기 알림이 다음 틱에 뒤늦게 혼자 뜨지 않는다.
+  if (notifications.some((n) => n.kind === ALARM_KIND.milestone)) {
+    notifications = notifications.filter((n) => n.kind !== ALARM_KIND.interval);
   }
 
   // 예약 차단 시작 10분 전 알림. 하루 한 번만 알리면 충분하므로 날짜별로 한 번만 dedupe한다.
