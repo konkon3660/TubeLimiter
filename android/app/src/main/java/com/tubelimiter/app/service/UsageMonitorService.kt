@@ -84,7 +84,13 @@ import java.time.LocalDate
 
 private const val TAG = "UsageMonitorService"
 private const val CHANNEL_ONGOING = "usage_monitor"
-private const val CHANNEL_NUDGE = "usage_nudge"
+private const val CHANNEL_NUDGE = "usage_alert"
+
+/**
+ * 알림이 화면 위로 뜨지 않고(IMPORTANCE_DEFAULT) 알림바에만 쌓이던 시절의 채널. 이미 만든 채널의
+ * 중요도는 앱이 올릴 수 없어서 새 id로 옮기고 이건 지운다 — 남겨두면 설정에 빈 채널이 보인다.
+ */
+private const val LEGACY_CHANNEL_NUDGE = "usage_nudge"
 private const val NOTIFICATION_ID = 1
 
 // Tight polling only matters while YouTube is on screen; otherwise back off to save battery.
@@ -874,12 +880,18 @@ class UsageMonitorService : Service() {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply { description = getString(R.string.notification_channel_ongoing_description) },
         )
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_NUDGE)
+        // HIGH = 헤드업. 유튜브를 전체 화면으로 보는 중이라 알림바를 내려볼 일이 없으니, 화면 위에
+        // 잠깐 떠야 남은 시간 알림이 의미가 있다. 무음 모드에서도 알아채게 진동도 켠다.
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_NUDGE,
                 getString(R.string.notification_channel_nudge_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = getString(R.string.notification_channel_nudge_description) },
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = getString(R.string.notification_channel_nudge_description)
+                enableVibration(true)
+            },
         )
     }
 
