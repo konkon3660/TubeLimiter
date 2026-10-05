@@ -1,29 +1,47 @@
 package com.tubelimiter.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
 import com.tubelimiter.app.R
 import com.tubelimiter.app.permission.AppPermission
+import com.tubelimiter.app.ui.components.CollapsingTopBar
+import com.tubelimiter.app.ui.components.HelperText
+import com.tubelimiter.app.ui.components.ScreenColumn
+import com.tubelimiter.app.ui.components.SectionCard
+import com.tubelimiter.app.ui.components.StatusPill
+import com.tubelimiter.app.ui.components.StatusTone
+import com.tubelimiter.app.ui.preview.S24Previews
+import com.tubelimiter.app.ui.theme.AppTheme
+import com.tubelimiter.app.ui.theme.Sizes
+import com.tubelimiter.app.ui.theme.Spacing
+import com.tubelimiter.app.ui.theme.TubeLimiterTheme
 
 /** Resource ids rather than text, so a card can be described without a Context in hand. */
 private data class PermissionCopy(val titleRes: Int, val rationaleRes: Int, val actionRes: Int)
@@ -54,6 +72,12 @@ private fun copyFor(permission: AppPermission): PermissionCopy = when (permissio
     )
 }
 
+/**
+ * Permissions are granted strictly in order, so only one can be asked for at a time. That one
+ * action lives in a bar pinned to the bottom of the screen (thumb reach), and the card it
+ * belongs to is outlined as the next step; the other cards are status only.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
     required: List<AppPermission>,
@@ -64,39 +88,85 @@ fun OnboardingScreen(
      * 돌아갈 곳이 없으므로 null이다. */
     onDone: (() -> Unit)? = null,
 ) {
-    Column(
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val firstMissing = required.firstOrNull { granted[it] != true }
+    val grantedCount = required.count { granted[it] == true }
+
+    Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.onboarding_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_intro),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        val firstMissing = required.firstOrNull { granted[it] != true }
-        required.forEach { permission ->
-            PermissionCard(
-                permission = permission,
-                isGranted = granted[permission] == true,
-                isNext = permission == firstMissing,
-                onRequest = { onRequest(permission) },
-            )
-        }
-
-        CoverageNoteCard()
-
-        if (onDone != null) {
-            OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.onboarding_action_done))
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = { CollapsingTopBar(stringResource(R.string.onboarding_title), scrollBehavior) },
+        bottomBar = {
+            if (firstMissing != null || onDone != null) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = Spacing.screenGutter, vertical = Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        if (firstMissing != null) {
+                            Button(
+                                onClick = { onRequest(firstMissing) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = Sizes.buttonHeight),
+                            ) { Text(stringResource(copyFor(firstMissing).actionRes)) }
+                        }
+                        if (onDone != null) {
+                            OutlinedButton(
+                                onClick = onDone,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = Sizes.buttonHeight),
+                            ) { Text(stringResource(R.string.onboarding_action_done)) }
+                        }
+                    }
+                }
             }
+        },
+    ) { padding ->
+        ScreenColumn(
+            Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding),
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_intro),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LinearProgressIndicator(
+                    progress = { if (required.isEmpty()) 1f else grantedCount.toFloat() / required.size },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(Sizes.progressTrack),
+                )
+                Text(
+                    text = stringResource(R.string.onboarding_progress, grantedCount, required.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            required.forEach { permission ->
+                PermissionCard(
+                    permission = permission,
+                    isGranted = granted[permission] == true,
+                    isNext = permission == firstMissing,
+                )
+            }
+
+            CoverageNoteCard()
         }
     }
 }
@@ -111,30 +181,28 @@ fun OnboardingScreen(
  */
 @Composable
 private fun CoverageNoteCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
+    SectionCard(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                painterResource(R.drawable.ic_info),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 text = stringResource(R.string.onboarding_coverage_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = stringResource(R.string.onboarding_coverage_apps),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                text = stringResource(R.string.onboarding_coverage_browser),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.titleMedium,
             )
         }
+        HelperText(stringResource(R.string.onboarding_coverage_apps))
+        HelperText(stringResource(R.string.onboarding_coverage_browser))
     }
 }
 
@@ -143,34 +211,59 @@ private fun PermissionCard(
     permission: AppPermission,
     isGranted: Boolean,
     isNext: Boolean,
-    onRequest: () -> Unit,
 ) {
     val copy = copyFor(permission)
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    val status = AppTheme.statusColors
+    SectionCard(
+        border = if (isNext) BorderStroke(Sizes.nextStepBorder, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(
-                        if (isGranted) R.string.onboarding_status_granted else R.string.onboarding_status_missing,
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(copy.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Text(text = stringResource(copy.rationaleRes), style = MaterialTheme.typography.bodySmall)
-            if (!isGranted) {
-                Button(onClick = onRequest, enabled = isNext) {
-                    Text(stringResource(copy.actionRes))
-                }
-            }
+            // Decorative: the pill next to it states the same thing in words.
+            Icon(
+                painterResource(if (isGranted) R.drawable.ic_check_circle else R.drawable.ic_radio_unchecked),
+                contentDescription = null,
+                tint = when {
+                    isGranted -> status.success
+                    isNext -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = stringResource(copy.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            StatusPill(
+                text = stringResource(
+                    when {
+                        isGranted -> R.string.onboarding_status_granted
+                        isNext -> R.string.onboarding_status_next
+                        else -> R.string.onboarding_status_missing
+                    },
+                ),
+                tone = when {
+                    isGranted -> StatusTone.POSITIVE
+                    isNext -> StatusTone.WARNING
+                    else -> StatusTone.NEUTRAL
+                },
+            )
         }
+        HelperText(stringResource(copy.rationaleRes))
+    }
+}
+
+@S24Previews
+@Composable
+private fun OnboardingScreenPreview() {
+    TubeLimiterTheme {
+        OnboardingScreen(
+            required = AppPermission.entries.toList(),
+            granted = mapOf(AppPermission.USAGE_ACCESS to true),
+            onRequest = {},
+        )
     }
 }

@@ -2,8 +2,7 @@
 <resources>
     <string name="app_name">TubeLimiter</string>
 
-    <!-- 앱 셸: 헤더와 하단 탭 -->
-    <string name="app_header_title">🎯 TubeLimiter</string>
+    <!-- 앱 셸: 하단 탭 (홈 탭의 큰 제목은 app_name) -->
     <string name="nav_home">홈</string>
     <string name="nav_dashboard">통계</string>
     <string name="nav_settings">설정</string>
@@ -26,12 +25,18 @@
     <string name="count_times">%1$d회</string>
     <string name="unlimited">무제한</string>
     <string name="cancel">취소</string>
+    <string name="ok">확인</string>
+    <!-- 접히는 영역의 상태. 화면 읽기 프로그램이 헤더 뒤에 읽어준다. -->
+    <string name="state_expanded">펼쳐짐</string>
+    <string name="state_collapsed">접힘</string>
 
     <!-- 권한 온보딩 -->
     <string name="onboarding_title">권한 설정</string>
     <string name="onboarding_intro">아래 네 가지를 순서대로 허용해야 유튜브 사용시간 감지와 차단이 동작합니다.</string>
     <string name="onboarding_status_granted">완료</string>
     <string name="onboarding_status_missing">미허용</string>
+    <string name="onboarding_status_next">다음 단계</string>
+    <string name="onboarding_progress">%1$d/%2$d 완료</string>
     <string name="onboarding_action_open_settings">설정 열기</string>
     <string name="onboarding_action_request">허용 요청</string>
     <string name="permission_usage_access_title">사용 현황 접근</string>
@@ -156,6 +161,15 @@
     <string name="dashboard_hourly_note">이 그래프는 이 기기의 기록만 보여줍니다 — 시간대별 기록은 서버에 올라가지 않아요.</string>
     <string name="dashboard_hour_start">0시</string>
     <string name="dashboard_hour_end">23시</string>
+    <!-- 히트맵 범례. 칸 색만으로는 뜻을 알 수 없어서 붙인다. -->
+    <string name="dashboard_legend_perfect">완벽</string>
+    <string name="dashboard_legend_success">성공</string>
+    <string name="dashboard_legend_over">초과</string>
+    <string name="dashboard_legend_empty">기록 없음</string>
+    <!-- 화면 읽기 프로그램용 히트맵 요약. 칸 28개를 하나씩 읽게 하지 않는다. -->
+    <string name="dashboard_heatmap_summary">완벽 %1$d일, 성공 %2$d일, 초과 %3$d일</string>
+    <string name="dashboard_badge_unlocked">%1$d일 뱃지 획득</string>
+    <string name="dashboard_badge_locked">%1$d일 뱃지 잠김</string>
 
     <!-- 레벨 티어 -->
     <string name="level_tier_legend">전설</string>
@@ -218,7 +232,7 @@
     <string name="settings_schedule">예약 차단</string>
     <string name="settings_schedule_intro">정해진 요일·시간대엔 한도와 무관하게 자동으로 차단됩니다. 집중 모드처럼 긴급 시청으로 우회할 수 없어요.</string>
     <string name="settings_schedule_default_label">밤 시간</string>
-    <string name="settings_schedule_add">+ 예약 추가</string>
+    <string name="settings_schedule_add">예약 추가</string>
     <string name="settings_schedule_label">라벨</string>
     <string name="settings_schedule_start">시작</string>
     <string name="settings_schedule_end">종료</string>

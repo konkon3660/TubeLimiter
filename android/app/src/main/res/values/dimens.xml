@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Block overlay sizes. Same 4dp grid as ui/theme/Dimens.kt; text sizes are Material 3's
+        type scale (headlineMedium 28sp, bodyLarge 16sp, titleMedium 16sp), in sp so they follow
+        the system font scale.
+    -->
+    <dimen name="overlay_edge_padding">24dp</dimen>
+    <dimen name="overlay_space_sm">8dp</dimen>
+    <dimen name="overlay_space_md">12dp</dimen>
+    <dimen name="overlay_space_lg">24dp</dimen>
+    <dimen name="overlay_icon">64dp</dimen>
+    <dimen name="overlay_button_height">56dp</dimen>
+    <dimen name="overlay_button_radius">28dp</dimen>
+    <dimen name="overlay_button_outline">1dp</dimen>
+    <dimen name="overlay_button_padding_horizontal">24dp</dimen>
+    <dimen name="overlay_text_title">28sp</dimen>
+    <dimen name="overlay_text_body">16sp</dimen>
+    <dimen name="overlay_text_button">16sp</dimen>
+</resources>

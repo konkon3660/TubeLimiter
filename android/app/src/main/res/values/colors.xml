@@ -2,4 +2,26 @@
 <resources>
     <color name="ic_launcher_background">#0F172A</color>
     <color name="brand_primary">#4F46E5</color>
+
+    <!--
+        Window background behind the first Compose frame (and the Android 12+ splash). Same value
+        as the Compose theme's background, so a cold start in dark mode does not flash white.
+        Night value in values-night/colors.xml.
+    -->
+    <color name="window_background">#F3F4F8</color>
+
+    <!--
+        Block overlay. Drawn by the service with plain Views (no Compose theme there), so its
+        palette lives here; values mirror ui/theme/Color.kt's dark scheme. Always dark, in both
+        system themes: it covers YouTube, and a dark sheet reads as "stop" without glaring.
+    -->
+    <color name="overlay_background">#050608</color>
+    <color name="overlay_on_background">#ECEEF3</color>
+    <color name="overlay_on_background_variant">#AEB4C2</color>
+    <color name="overlay_accent">#A5B4FC</color>
+    <color name="overlay_button_primary">#A5B4FC</color>
+    <color name="overlay_on_button_primary">#1E1B4B</color>
+    <color name="overlay_button_outline">#8A90A0</color>
+    <color name="overlay_ripple">#33FFFFFF</color>
+    <color name="overlay_ripple_mask">#FFFFFFFF</color>
 </resources>

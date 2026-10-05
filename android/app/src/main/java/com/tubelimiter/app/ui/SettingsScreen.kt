@@ -1,30 +1,44 @@
 package com.tubelimiter.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,14 +46,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.tubelimiter.app.R
 import com.tubelimiter.app.data.Settings
 import com.tubelimiter.app.diagnostics.DiagnosticEvent
@@ -52,6 +72,18 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
 import com.tubelimiter.app.locale.AppLanguage
+import com.tubelimiter.app.ui.components.ChipGroup
+import com.tubelimiter.app.ui.components.HelperText
+import com.tubelimiter.app.ui.components.ScreenColumn
+import com.tubelimiter.app.ui.components.SectionCard
+import com.tubelimiter.app.ui.components.SegmentedChoice
+import com.tubelimiter.app.ui.components.SwitchRow
+import com.tubelimiter.app.ui.components.TwoUp
+import com.tubelimiter.app.ui.components.dangerCardColors
+import com.tubelimiter.app.ui.preview.PreviewShell
+import com.tubelimiter.app.ui.preview.S24Previews
+import com.tubelimiter.app.ui.theme.Sizes
+import com.tubelimiter.app.ui.theme.Spacing
 import com.tubelimiter.app.usage.formatDuration
 
 private val ALARM_INTERVAL_PRESETS = listOf(0, 10, 30, 60)
@@ -63,6 +95,11 @@ private val EMERGENCY_ALLOWANCE_PRESETS = listOf(0, 1, 3, 5)
  */
 private fun withCurrent(presets: List<Int>, current: Int): List<Int> =
     (presets + current).distinct().sorted()
+
+/** Full-width, 52dp-tall buttons: card actions sit low on the screen, within thumb reach. */
+private val cardButtonModifier = Modifier
+    .fillMaxWidth()
+    .heightIn(min = Sizes.buttonHeight)
 
 @Composable
 fun SettingsScreen(
@@ -107,68 +144,58 @@ fun SettingsScreen(
     val context = LocalContext.current
     val dayLabels = stringArrayResource(R.array.day_labels_short)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    ScreenColumn(modifier) {
         // 하드코어 잠금이 막은 저장의 사유. 입력을 비활성화하는 대신 저장 직전에 판정하므로
         // (documents/BACKEND.md "하드코어 잠금 범위"), 왜 안 바뀌었는지는 여기서만 알 수 있다.
-        if (hardcoreViolations.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = hardcoreViolations.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
             HardcoreBlockedCard(
                 violations = hardcoreViolations,
                 onDismiss = onDismissHardcoreViolations,
             )
         }
 
-        SettingsCard(stringResource(R.string.settings_account)) {
+        SectionCard(title = stringResource(R.string.settings_account)) {
             when {
-                accountLoading -> Text(
-                    stringResource(R.string.settings_account_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                accountLoading -> HelperText(stringResource(R.string.settings_account_loading))
 
                 accountEmail != null -> {
-                    Text(accountEmail, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        stringResource(R.string.settings_account_synced),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.settings_sign_out)) }
+                    Text(accountEmail, style = MaterialTheme.typography.bodyLarge)
+                    HelperText(stringResource(R.string.settings_account_synced))
+                    OutlinedButton(onClick = onSignOut, modifier = cardButtonModifier) {
+                        Text(stringResource(R.string.settings_sign_out))
+                    }
                 }
 
                 else -> {
-                    Text(
-                        stringResource(R.string.settings_account_signed_out),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(onClick = onSignInClick) { Text(stringResource(R.string.settings_sign_in)) }
+                    HelperText(stringResource(R.string.settings_account_signed_out))
+                    Button(onClick = onSignInClick, modifier = cardButtonModifier) {
+                        Text(stringResource(R.string.settings_sign_in))
+                    }
                 }
             }
         }
 
-        SettingsCard(stringResource(R.string.settings_limit_mode)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = settings.limit.frequency == LimitFrequency.DAILY,
-                    onClick = { onFrequencyChange(LimitFrequency.DAILY) },
-                    label = { Text(stringResource(R.string.settings_limit_mode_daily)) },
-                )
-                FilterChip(
-                    selected = settings.limit.frequency == LimitFrequency.BY_DAY,
-                    onClick = { onFrequencyChange(LimitFrequency.BY_DAY) },
-                    label = { Text(stringResource(R.string.settings_limit_mode_by_day)) },
-                )
-            }
-        }
-
-        if (settings.limit.frequency == LimitFrequency.DAILY) {
-            SettingsCard(stringResource(R.string.settings_daily_limit)) {
-                ChipRow(
+        // The mode and the limit it governs share one card: the second half changes shape with
+        // the first, and keeping them together shows that at a glance.
+        SectionCard(title = stringResource(R.string.settings_limit_mode)) {
+            SegmentedChoice(
+                options = listOf(LimitFrequency.DAILY, LimitFrequency.BY_DAY),
+                selected = settings.limit.frequency,
+                label = {
+                    stringResource(
+                        if (it == LimitFrequency.DAILY) R.string.settings_limit_mode_daily else R.string.settings_limit_mode_by_day,
+                    )
+                },
+                onSelect = onFrequencyChange,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (settings.limit.frequency == LimitFrequency.DAILY) {
+                SubHeading(stringResource(R.string.settings_daily_limit))
+                ChipGroup(
                     options = withCurrent(LIMIT_PRESETS_MINUTES, settings.limit.dailyLimitMinutes),
                     selected = settings.limit.dailyLimitMinutes,
                     label = { stringResource(R.string.count_minutes, it) },
@@ -181,62 +208,22 @@ fun SettingsScreen(
                     onCommit = onDailyLimitChange,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
-        } else {
-            SettingsCard(stringResource(R.string.settings_by_day_limit)) {
+            } else {
+                SubHeading(stringResource(R.string.settings_by_day_limit))
                 dayLabels.forEachIndexed { index, label ->
-                    val minutes = settings.limit.byDayMinutes.getOrElse(index) { 0 }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(label, style = MaterialTheme.typography.titleSmall)
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                (withCurrent(LIMIT_PRESETS_MINUTES, minutes) + UNLIMITED_MINUTES)
-                                    .distinct()
-                                    .forEach { option ->
-                                        FilterChip(
-                                            selected = minutes == option,
-                                            onClick = { onByDayChange(index, option) },
-                                            label = {
-                                                Text(
-                                                    if (option == UNLIMITED_MINUTES) {
-                                                        stringResource(R.string.unlimited)
-                                                    } else {
-                                                        stringResource(R.string.count_minutes, option)
-                                                    },
-                                                )
-                                            },
-                                        )
-                                    }
-                            }
-                        }
-                        NumberEntryField(
-                            label = stringResource(R.string.settings_minutes_entry_by_day),
-                            value = minutes,
-                            minValue = UNLIMITED_MINUTES,
-                            onCommit = { onByDayChange(index, it) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                        )
-                    }
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DayLimitEditor(
+                        dayLabel = label,
+                        minutes = settings.limit.byDayMinutes.getOrElse(index) { 0 },
+                        onChange = { onByDayChange(index, it) },
+                    )
                 }
             }
         }
 
-        SettingsCard(stringResource(R.string.settings_emergency)) {
-            Text(
-                stringResource(R.string.settings_emergency_intro),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ChipRow(
+        SectionCard(title = stringResource(R.string.settings_emergency)) {
+            HelperText(stringResource(R.string.settings_emergency_intro))
+            ChipGroup(
                 options = EMERGENCY_ALLOWANCE_PRESETS,
                 selected = settings.emergencyAllowance,
                 label = { pluralStringResource(R.plurals.settings_emergency_allowance, it, it) },
@@ -249,7 +236,7 @@ fun SettingsScreen(
                 onCommit = onEmergencyAllowanceChange,
                 modifier = Modifier.fillMaxWidth(),
             )
-            ChipRow(
+            SegmentedChoice(
                 options = EmergencyResetFrequency.entries.toList(),
                 selected = settings.emergencyResetFrequency,
                 label = {
@@ -265,46 +252,20 @@ fun SettingsScreen(
             )
         }
 
-        SettingsCard(stringResource(R.string.settings_watch_targets)) {
-            Text(
-                stringResource(R.string.settings_watch_targets_intro),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SectionCard(title = stringResource(R.string.settings_watch_targets)) {
+            HelperText(stringResource(R.string.settings_watch_targets_intro))
+            SwitchRow(
+                title = stringResource(R.string.settings_watch_music),
+                subtitle = stringResource(R.string.settings_watch_music_hint),
+                checked = settings.watchYouTubeMusic,
+                onCheckedChange = onWatchMusicChange,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.settings_watch_music),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        stringResource(R.string.settings_watch_music_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = settings.watchYouTubeMusic,
-                    onCheckedChange = onWatchMusicChange,
-                )
-            }
-            Text(
-                stringResource(R.string.settings_watch_targets_browser),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HelperText(stringResource(R.string.settings_watch_targets_browser))
         }
 
-        SettingsCard(stringResource(R.string.settings_alarms)) {
-            Text(
-                stringResource(R.string.settings_alarm_interval_question),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            ChipRow(
+        SectionCard(title = stringResource(R.string.settings_alarms)) {
+            SubHeading(stringResource(R.string.settings_alarm_interval_question))
+            ChipGroup(
                 options = ALARM_INTERVAL_PRESETS,
                 selected = settings.alarmIntervalMinutes,
                 label = {
@@ -323,32 +284,19 @@ fun SettingsScreen(
                 onCommit = onAlarmIntervalChange,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.settings_alarm_milestones),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = settings.alarmMilestonesEnabled,
-                    onCheckedChange = onAlarmMilestonesChange,
-                )
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(
+                title = stringResource(R.string.settings_alarm_milestones),
+                checked = settings.alarmMilestonesEnabled,
+                onCheckedChange = onAlarmMilestonesChange,
+            )
         }
 
-        SettingsCard(stringResource(R.string.settings_hardcore)) {
-            Text(
-                stringResource(R.string.settings_hardcore_intro),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SectionCard(title = stringResource(R.string.settings_hardcore)) {
+            HelperText(stringResource(R.string.settings_hardcore_intro))
             when {
                 !settings.hardcoreMode ->
-                    OutlinedButton(onClick = onHardcoreEnable) {
+                    OutlinedButton(onClick = onHardcoreEnable, modifier = cardButtonModifier) {
                         Text(stringResource(R.string.settings_hardcore_enable))
                     }
 
@@ -358,25 +306,22 @@ fun SettingsScreen(
                             R.string.settings_hardcore_cooldown,
                             formatDuration(context, hardcoreCooldownRemaining),
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    OutlinedButton(onClick = onHardcoreDisableCancel) {
+                    OutlinedButton(onClick = onHardcoreDisableCancel, modifier = cardButtonModifier) {
                         Text(stringResource(R.string.settings_hardcore_cancel))
                     }
                 }
 
-                else -> OutlinedButton(onClick = onHardcoreDisableRequest) {
+                else -> OutlinedButton(onClick = onHardcoreDisableRequest, modifier = cardButtonModifier) {
                     Text(stringResource(R.string.settings_hardcore_disable))
                 }
             }
         }
 
-        SettingsCard(stringResource(R.string.settings_schedule)) {
-            Text(
-                stringResource(R.string.settings_schedule_intro),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SectionCard(title = stringResource(R.string.settings_schedule)) {
+            HelperText(stringResource(R.string.settings_schedule_intro))
             scheduleWindows.forEachIndexed { index, window ->
                 ScheduleWindowEditor(
                     window = window,
@@ -402,16 +347,31 @@ fun SettingsScreen(
                     )
                     onScheduleWindowsChange(scheduleWindows + seeded)
                 },
-            ) { Text(stringResource(R.string.settings_schedule_add)) }
+                modifier = cardButtonModifier,
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_add),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Text(
+                    stringResource(R.string.settings_schedule_add),
+                    modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
+                )
+            }
         }
 
-        SettingsCard(stringResource(R.string.settings_language)) {
-            ChipRow(
-                options = AppLanguage.entries.toList(),
-                selected = language,
-                label = { stringResource(languageLabelRes(it)) },
-                onSelect = onLanguageChange,
-            )
+        SectionCard(title = stringResource(R.string.settings_language)) {
+            Column(Modifier.selectableGroup()) {
+                AppLanguage.entries.forEach { option ->
+                    RadioRow(
+                        text = stringResource(languageLabelRes(option)),
+                        selected = option == language,
+                        onClick = { onLanguageChange(option) },
+                    )
+                }
+            }
         }
 
         // 접힌 채로 두는 건 평소엔 볼 일이 없어서고, 접힌 헤더에 요약 한 줄을 남기는 건
@@ -428,14 +388,15 @@ fun SettingsScreen(
         // Google Play requires an in-app way to delete the account, so this only shows once
         // there is one to delete. Sits last, and in error colours, so it can't be hit in passing.
         if (accountEmail != null) {
-            DangerCard(stringResource(R.string.settings_delete_account)) {
+            SectionCard(title = stringResource(R.string.settings_delete_account), colors = dangerCardColors()) {
                 Text(
                     stringResource(R.string.settings_delete_account_warning),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
                     onClick = { confirmDeleteAccount = true },
                     enabled = !deleteAccountInFlight,
+                    modifier = cardButtonModifier,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
@@ -468,6 +429,78 @@ fun SettingsScreen(
     }
 }
 
+@Composable
+private fun SubHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * One day of the by-day limit: the presets scroll sideways on the day's own line so seven days
+ * stay a scannable list, with free entry underneath as in the daily mode.
+ */
+@Composable
+private fun DayLimitEditor(dayLabel: String, minutes: Int, onChange: (Int) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(dayLabel, style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                (withCurrent(LIMIT_PRESETS_MINUTES, minutes) + UNLIMITED_MINUTES)
+                    .distinct()
+                    .forEach { option ->
+                        FilterChip(
+                            selected = minutes == option,
+                            onClick = { onChange(option) },
+                            label = {
+                                Text(
+                                    if (option == UNLIMITED_MINUTES) {
+                                        stringResource(R.string.unlimited)
+                                    } else {
+                                        stringResource(R.string.count_minutes, option)
+                                    },
+                                )
+                            },
+                        )
+                    }
+            }
+        }
+        NumberEntryField(
+            label = stringResource(R.string.settings_minutes_entry_by_day),
+            value = minutes,
+            minValue = UNLIMITED_MINUTES,
+            onCommit = onChange,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** A radio option where the whole row, not just the 20dp circle, is the touch target. */
+@Composable
+private fun RadioRow(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Sizes.minTouch)
+            .clip(MaterialTheme.shapes.small)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 /**
  * The one deliberate, irreversible action in the app, so it spells out what goes and keeps the
  * destructive button visually separate from the cancel it sits next to. [inFlight] disables both
@@ -484,7 +517,7 @@ private fun DeleteAccountDialog(
         onDismissRequest = { if (!inFlight) onDismiss() },
         title = { Text(stringResource(R.string.settings_delete_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (email.isNotBlank()) {
                     Text(email, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -492,11 +525,7 @@ private fun DeleteAccountDialog(
                     stringResource(R.string.settings_delete_dialog_items),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                    stringResource(R.string.settings_delete_dialog_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HelperText(stringResource(R.string.settings_delete_dialog_note))
             }
         },
         confirmButton = {
@@ -542,43 +571,44 @@ private fun DiagnosticsCard(
             events.size,
         )
     }
+    val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    val expandState = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+    val hasAnything = events.isNotEmpty() || lastSyncSuccessAtMillis != null
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    SectionCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Sizes.minTouch)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = expandState },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.settings_diagnostics_title),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 Text(
-                    if (expanded) "▲" else "▼",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(R.string.settings_diagnostics_title),
+                    style = MaterialTheme.typography.titleMedium,
                 )
+                HelperText(summary)
             }
+            // Decorative: the row's state description already says expanded/collapsed.
+            Icon(
+                painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
 
-            if (expanded) {
-                Text(
-                    stringResource(R.string.settings_diagnostics_privacy),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                HelperText(stringResource(R.string.settings_diagnostics_privacy))
                 if (events.isEmpty()) {
                     Text(
                         stringResource(R.string.settings_diagnostics_empty),
@@ -587,16 +617,21 @@ private fun DiagnosticsCard(
                 } else {
                     events.forEach { DiagnosticRow(it) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onCopy, enabled = events.isNotEmpty() || lastSyncSuccessAtMillis != null) {
-                        Text(stringResource(R.string.settings_diagnostics_copy))
-                    }
-                    OutlinedButton(
-                        onClick = onClear,
-                        enabled = events.isNotEmpty() || lastSyncSuccessAtMillis != null,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text(stringResource(R.string.settings_diagnostics_clear)) }
-                }
+                TwoUp(
+                    first = {
+                        OutlinedButton(onClick = onCopy, enabled = hasAnything, modifier = it) {
+                            Text(stringResource(R.string.settings_diagnostics_copy))
+                        }
+                    },
+                    second = {
+                        OutlinedButton(
+                            onClick = onClear,
+                            enabled = hasAnything,
+                            modifier = it,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) { Text(stringResource(R.string.settings_diagnostics_clear)) }
+                    },
+                )
             }
         }
     }
@@ -610,29 +645,31 @@ private fun DiagnosticsCard(
 @Composable
 private fun DiagnosticRow(event: DiagnosticEvent) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             val kindLabel = diagnosticKindLabelRes(event.kind)?.let { stringResource(it) } ?: event.kind
             Text(kindLabel, style = MaterialTheme.typography.bodyMedium)
             Text(
                 event.code,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(
                 formatDiagnosticTime(event.atMillis),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (event.count > 1) {
                 Text(
                     stringResource(R.string.count_times, event.count),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -646,35 +683,27 @@ private fun DiagnosticRow(event: DiagnosticEvent) {
  */
 @Composable
 private fun HardcoreBlockedCard(violations: List<HardcoreViolation>, onDismiss: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
+    SectionCard(
+        title = stringResource(R.string.settings_hardcore_blocked_title),
+        colors = dangerCardColors(),
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // distinct(): 한 번의 저장이 같은 사유를 두 번 낼 일은 없지만, 목록이 그걸 보장하지는
+        // 않으므로 화면에서 한 번 더 접는다.
+        violations.distinct().forEach { violation ->
             Text(
-                stringResource(R.string.settings_hardcore_blocked_title),
-                style = MaterialTheme.typography.titleSmall,
+                stringResource(hardcoreViolationLabelRes(violation)),
+                style = MaterialTheme.typography.bodyMedium,
             )
-            // distinct(): 한 번의 저장이 같은 사유를 두 번 낼 일은 없지만, 목록이 그걸 보장하지는
-            // 않으므로 화면에서 한 번 더 접는다.
-            violations.distinct().forEach { violation ->
-                Text(
-                    stringResource(hardcoreViolationLabelRes(violation)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Text(
-                stringResource(R.string.settings_hardcore_blocked_hint),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_hardcore_blocked_dismiss)) }
         }
+        Text(
+            stringResource(R.string.settings_hardcore_blocked_hint),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.End),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+        ) { Text(stringResource(R.string.settings_hardcore_blocked_dismiss)) }
     }
 }
 
@@ -700,40 +729,11 @@ private fun languageLabelRes(language: AppLanguage): Int = when (language) {
     AppLanguage.ENGLISH -> R.string.language_name_english
 }
 
-@Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            content()
-        }
-    }
-}
-
-/** [SettingsCard] in the theme's error colours, for the one card holding a destructive action. */
-@Composable
-private fun DangerCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            content()
-        }
-    }
-}
-
-/** One editable row for a single [ScheduleWindow]: label, enabled switch, day chips, start/end time. */
+/**
+ * One [ScheduleWindow] as its own panel inside the schedule card: label + on/off, day chips,
+ * start/end time, remove.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleWindowEditor(
     window: ScheduleWindow,
@@ -743,115 +743,152 @@ private fun ScheduleWindowEditor(
 ) {
     val days = if (window.days.size >= 7) window.days else List(7) { window.days.getOrElse(it) { true } }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            OutlinedTextField(
-                value = window.label,
-                onValueChange = { onChange(window.copy(label = it)) },
-                label = { Text(stringResource(R.string.settings_schedule_label)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = window.enabled, onCheckedChange = { onChange(window.copy(enabled = it)) })
-        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = window.label,
+                    onValueChange = { onChange(window.copy(label = it)) },
+                    label = { Text(stringResource(R.string.settings_schedule_label)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                // Named after the window, so TalkBack says "Night, switch, on" rather than
+                // an anonymous switch.
+                Switch(
+                    checked = window.enabled,
+                    onCheckedChange = { onChange(window.copy(enabled = it)) },
+                    modifier = Modifier.semantics { contentDescription = window.label },
+                )
+            }
 
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            dayLabels.forEachIndexed { dayIndex, label ->
-                FilterChip(
-                    selected = days[dayIndex],
-                    onClick = {
-                        val updatedDays = days.toMutableList().apply { this[dayIndex] = !this[dayIndex] }
-                        onChange(window.copy(days = updatedDays))
-                    },
-                    label = { Text(label) },
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                dayLabels.forEachIndexed { dayIndex, label ->
+                    FilterChip(
+                        selected = days[dayIndex],
+                        onClick = {
+                            val updatedDays = days.toMutableList().apply { this[dayIndex] = !this[dayIndex] }
+                            onChange(window.copy(days = updatedDays))
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
+
+            TwoUp(
+                first = { slot ->
+                    MinuteOfDayButton(
+                        label = stringResource(R.string.settings_schedule_start),
+                        minutes = window.startMinute,
+                        onCommit = { onChange(window.copy(startMinute = it)) },
+                        modifier = slot,
+                    )
+                },
+                second = { slot ->
+                    MinuteOfDayButton(
+                        label = stringResource(R.string.settings_schedule_end),
+                        minutes = window.endMinute,
+                        onCommit = { onChange(window.copy(endMinute = it)) },
+                        modifier = slot,
+                    )
+                },
+            )
+
+            TextButton(
+                onClick = onRemove,
+                modifier = Modifier.align(Alignment.End),
+                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Text(
+                    stringResource(R.string.settings_schedule_remove),
+                    modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
                 )
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MinuteOfDayField(
-                label = stringResource(R.string.settings_schedule_start),
-                minutes = window.startMinute,
-                onCommit = { onChange(window.copy(startMinute = it)) },
-            )
-            MinuteOfDayField(
-                label = stringResource(R.string.settings_schedule_end),
-                minutes = window.endMinute,
-                onCommit = { onChange(window.copy(endMinute = it)) },
-            )
-        }
-
-        OutlinedButton(
-            onClick = onRemove,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) { Text(stringResource(R.string.settings_schedule_remove)) }
     }
 }
 
+/** Wall-clock "HH:mm" for a minute-of-day value (0-1439). */
+private fun formatTimeOfDay(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+
 /**
- * Hour/minute pair for a minute-of-day value (0-1439). Compose has no built-in time-text
- * field, so this keeps to the same typed-numeric-entry style as [NumberEntryField] rather than
- * introducing a new input pattern.
+ * A minute-of-day value (0-1439) shown as "22:00" on a button that opens Material's time
+ * picker — one tap and a dial instead of two tiny hour/minute text fields. Commits only on
+ * the dialog's confirm, as the old fields only committed on the keyboard's done key.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MinuteOfDayField(
+private fun MinuteOfDayButton(
     label: String,
     minutes: Int,
     onCommit: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val normalized = ((minutes % 1440) + 1440) % 1440
-    var hourText by remember(normalized) { mutableStateOf((normalized / 60).toString()) }
-    var minuteText by remember(normalized) { mutableStateOf((normalized % 60).toString()) }
-    val keyboardController = LocalSoftwareKeyboardController.current
+    var picking by remember { mutableStateOf(false) }
 
-    fun commit() {
-        val hour = (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
-        val minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
-        hourText = hour.toString()
-        minuteText = minute.toString()
-        onCommit(hour * 60 + minute)
-        keyboardController?.hide()
+    OutlinedButton(
+        onClick = { picking = true },
+        modifier = modifier.heightIn(min = Sizes.buttonHeight),
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_schedule),
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
+        Column(modifier = Modifier.padding(start = ButtonDefaults.IconSpacing)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(formatTimeOfDay(normalized), style = MaterialTheme.typography.titleMedium)
+        }
     }
 
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = hourText,
-                onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) hourText = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { commit() }),
-                modifier = Modifier.width(64.dp),
-            )
-            Text(":")
-            OutlinedTextField(
-                value = minuteText,
-                onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) minuteText = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit() }),
-                modifier = Modifier.width(64.dp),
-            )
-        }
+    if (picking) {
+        val state = rememberTimePickerState(
+            initialHour = normalized / 60,
+            initialMinute = normalized % 60,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(label) },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    picking = false
+                    onCommit(state.hour * 60 + state.minute)
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
 /**
- * Free numeric entry alongside the preset [ChipRow]s, matching the extension's options page
+ * Free numeric entry alongside the preset [ChipGroup]s, matching the extension's options page
  * (`options.html`'s `<input type="number">` fields) where any positive integer can be typed
  * rather than being limited to a fixed preset list. Commits on IME "done" rather than on every
  * keystroke, same spirit as the extension only writing settings on its explicit Save action.
@@ -892,24 +929,49 @@ private fun NumberEntryField(
     )
 }
 
-/** [label] is composable so a chip's text can come straight from a resource or a plural. */
+@S24Previews
 @Composable
-private fun <T> ChipRow(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(label(option)) },
-            )
-        }
+private fun SettingsScreenPreview() {
+    PreviewShell(title = stringResource(R.string.nav_settings)) { modifier ->
+        SettingsScreen(
+            settings = Settings(hardcoreMode = true),
+            hardcoreCooldownRemaining = 0L,
+            accountEmail = "me@example.com",
+            accountLoading = false,
+            onSignInClick = {},
+            onSignOut = {},
+            deleteAccountInFlight = false,
+            onDeleteAccount = {},
+            onDailyLimitChange = {},
+            onByDayChange = { _, _ -> },
+            onFrequencyChange = {},
+            onEmergencyAllowanceChange = {},
+            onEmergencyResetChange = {},
+            onAlarmIntervalChange = {},
+            onAlarmMilestonesChange = {},
+            onWatchMusicChange = {},
+            onHardcoreEnable = {},
+            onHardcoreDisableRequest = {},
+            onHardcoreDisableCancel = {},
+            scheduleWindows = listOf(
+                ScheduleWindow(
+                    id = "1",
+                    label = "밤 시간",
+                    days = List(7) { true },
+                    startMinute = 22 * 60,
+                    endMinute = 7 * 60,
+                ),
+            ),
+            onScheduleWindowsChange = {},
+            hardcoreViolations = listOf(HardcoreViolation.DAILY_LIMIT),
+            onDismissHardcoreViolations = {},
+            lastSyncSuccessAtMillis = null,
+            diagnosticEvents = emptyList(),
+            onClearDiagnostics = {},
+            onCopyDiagnostics = {},
+            language = AppLanguage.SYSTEM,
+            onLanguageChange = {},
+            modifier = modifier,
+        )
     }
 }

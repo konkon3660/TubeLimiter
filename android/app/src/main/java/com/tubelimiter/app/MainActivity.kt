@@ -13,15 +13,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,18 +37,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.tubelimiter.app.auth.AccountState
 import com.tubelimiter.app.auth.AuthError
 import com.tubelimiter.app.auth.AuthMode
@@ -81,8 +86,7 @@ import com.tubelimiter.app.ui.HistorySource
 import com.tubelimiter.app.ui.HomeScreen
 import com.tubelimiter.app.ui.OnboardingScreen
 import com.tubelimiter.app.ui.SettingsScreen
-import com.tubelimiter.app.ui.theme.BrandPrimary
-import com.tubelimiter.app.ui.theme.BrandPrimaryHover
+import com.tubelimiter.app.ui.components.CollapsingTopBar
 import com.tubelimiter.app.ui.theme.TubeLimiterTheme
 import com.tubelimiter.app.usage.UsageStatsReader
 import com.tubelimiter.app.usage.effectiveDate
@@ -117,31 +121,20 @@ class MainActivity : ComponentActivity() {
  */
 private const val DASHBOARD_HISTORY_LOOKBACK_DAYS = 30
 
-private enum class Tab(val labelRes: Int, val glyph: String) {
-    HOME(R.string.nav_home, "🏠"),
-    DASHBOARD(R.string.nav_dashboard, "📊"),
-    SETTINGS(R.string.nav_settings, "⚙️"),
+/**
+ * [titleRes] is the large collapsing title over each tab. Home carries the app's name rather
+ * than "Home", the way One UI's first screen names the app.
+ */
+private enum class Tab(@StringRes val labelRes: Int, @StringRes val titleRes: Int, @DrawableRes val iconRes: Int) {
+    HOME(R.string.nav_home, R.string.app_name, R.drawable.ic_nav_home),
+    DASHBOARD(R.string.nav_dashboard, R.string.nav_dashboard, R.drawable.ic_nav_stats),
+    SETTINGS(R.string.nav_settings, R.string.nav_settings, R.drawable.ic_nav_settings),
 }
 
-/** Same indigo gradient banner as the extension popup's `.header`, so both clients read as one app. */
-@Composable
-private fun AppHeader() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Brush.linearGradient(listOf(BrandPrimary, BrandPrimaryHover)))
-            .padding(vertical = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.app_header_title),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-        )
-    }
-}
+/** Cross-fade between tabs: quick enough not to feel like a wait. */
+private const val TAB_FADE_MILLIS = 180
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot() {
     val context = LocalContext.current
@@ -238,94 +231,94 @@ fun AppRoot() {
         }
     }
 
-    // While the screen is up, refresh often enough to watch the numbers move.
-    LaunchedEffect(ready, settings.watchYouTubeMusic) {
-        while (ready) {
-            val now = System.currentTimeMillis()
-            nowMillis = now
-            usedMillis = withContext(Dispatchers.IO) {
-                reader.snapshot(
-                    // 서비스와 **같은 목록**을 봐야 화면 숫자와 차단 판정이 갈라지지 않는다.
-                    packages = watchedPackages(settings.watchYouTubeMusic),
-                    windowStart = startOfEffectiveDayMillis(now),
-                    windowEnd = now,
-                ).usedMillis
+    // While the screen is up, refresh often enough to watch the numbers move. Only while the app
+    // is visible: a bare LaunchedEffect keeps going after the user switches to YouTube, re-reading
+    // a whole day of usage events every second for a screen nobody is looking at.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(ready, settings.watchYouTubeMusic, lifecycleOwner) {
+        if (!ready) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                nowMillis = now
+                usedMillis = withContext(Dispatchers.IO) {
+                    reader.snapshot(
+                        // 서비스와 **같은 목록**을 봐야 화면 숫자와 차단 판정이 갈라지지 않는다.
+                        packages = watchedPackages(settings.watchYouTubeMusic),
+                        windowStart = startOfEffectiveDayMillis(now),
+                        windowEnd = now,
+                    ).usedMillis
+                }
+                delay(1_000)
             }
-            delay(1_000)
         }
     }
 
     if (!ready || showPermissions) {
-        Scaffold(modifier = Modifier.fillMaxSize(), topBar = { AppHeader() }) { padding ->
-            OnboardingScreen(
-                required = required,
-                granted = granted,
-                modifier = Modifier.padding(padding),
-                // 처음 설치했을 때는 되돌아갈 화면이 없다. 권한이 다 채워진 상태로 여기 온
-                // 경우(홈 경고에서 눌러 들어온 경우)에만 나가는 문을 준다.
-                onDone = if (ready) {
-                    { showPermissions = false }
+        OnboardingScreen(
+            required = required,
+            granted = granted,
+            // 처음 설치했을 때는 되돌아갈 화면이 없다. 권한이 다 채워진 상태로 여기 온
+            // 경우(홈 경고에서 눌러 들어온 경우)에만 나가는 문을 준다.
+            onDone = if (ready) {
+                { showPermissions = false }
+            } else {
+                null
+            },
+            onRequest = { permission ->
+                if (permission == AppPermission.NOTIFICATIONS) {
+                    notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 } else {
-                    null
-                },
-                onRequest = { permission ->
-                    if (permission == AppPermission.NOTIFICATIONS) {
-                        notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        val intent = checker.settingsIntentFor(permission)
-                        try {
-                            if (intent != null) context.startActivity(intent)
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.permission_settings_unavailable),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
+                    val intent = checker.settingsIntentFor(permission)
+                    try {
+                        if (intent != null) context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.permission_settings_unavailable),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
-                },
-            )
-        }
+                }
+            },
+        )
         return
     }
 
     if (showAuth) {
-        Scaffold(modifier = Modifier.fillMaxSize(), topBar = { AppHeader() }) { padding ->
-            AuthScreen(
-                busy = authBusy,
-                error = authError,
-                noticeRes = authNoticeRes,
-                modifier = Modifier.padding(padding),
-                onClearMessages = {
+        AuthScreen(
+            busy = authBusy,
+            error = authError,
+            noticeRes = authNoticeRes,
+            onClearMessages = {
+                authError = null
+                authNoticeRes = null
+            },
+            onCancel = {
+                showAuth = false
+                authError = null
+                authNoticeRes = null
+            },
+            onSubmit = { mode, email, password ->
+                scope.launch {
+                    authBusy = true
                     authError = null
                     authNoticeRes = null
-                },
-                onCancel = {
-                    showAuth = false
-                    authError = null
-                    authNoticeRes = null
-                },
-                onSubmit = { mode, email, password ->
-                    scope.launch {
-                        authBusy = true
-                        authError = null
-                        authNoticeRes = null
-                        val result = when (mode) {
-                            AuthMode.SIGN_IN -> authRepository.signIn(email, password)
-                            AuthMode.SIGN_UP -> authRepository.signUp(email, password)
-                        }
-                        authBusy = false
-                        when (result) {
-                            AuthResult.Success -> showAuth = false
-                            AuthResult.ConfirmationRequired ->
-                                authNoticeRes = R.string.auth_notice_confirmation_sent
-
-                            is AuthResult.Failed -> authError = result.error
-                        }
+                    val result = when (mode) {
+                        AuthMode.SIGN_IN -> authRepository.signIn(email, password)
+                        AuthMode.SIGN_UP -> authRepository.signUp(email, password)
                     }
-                },
-            )
-        }
+                    authBusy = false
+                    when (result) {
+                        AuthResult.Success -> showAuth = false
+                        AuthResult.ConfirmationRequired ->
+                            authNoticeRes = R.string.auth_notice_confirmation_sent
+
+                        is AuthResult.Failed -> authError = result.error
+                    }
+                }
+            },
+        )
         return
     }
 
@@ -370,245 +363,264 @@ fun AppRoot() {
         manuallyBlocked = state.manuallyBlocked,
     ).blockReason()
 
+    // One title bar shared by the three tabs. A tab switch re-expands it, so a new tab never
+    // opens under a bar collapsed by the previous tab's scrolling.
+    val topBarState = rememberTopAppBarState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topBarState)
+    LaunchedEffect(tab) {
+        topBarState.heightOffset = 0f
+        topBarState.contentOffset = 0f
+    }
+
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = { AppHeader() },
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = { CollapsingTopBar(stringResource(tab.titleRes), scrollBehavior) },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
                         onClick = { tab = entry },
-                        icon = { Text(entry.glyph) },
+                        // The label under the icon already names the tab for TalkBack.
+                        icon = { Icon(painterResource(entry.iconRes), contentDescription = null) },
                         label = { Text(stringResource(entry.labelRes)) },
                     )
                 }
             }
         },
     ) { padding ->
-        val contentModifier = Modifier.padding(padding)
-        when (tab) {
-            Tab.HOME -> HomeScreen(
-                usedMillis = effectiveUsedMillis,
-                limitMillis = limitMillis,
-                blockReason = blockReason,
-                focusEndMillis = state.focusEndMillis,
-                focusDelayEndMillis = state.focusDelayEndMillis,
-                focusDelayDurationMinutes = state.focusDelayDurationMinutes,
-                focusStopRequestedAtMillis = state.focusStopRequestedAtMillis,
-                manuallyBlocked = state.manuallyBlocked,
-                // 홈 화면의 "긴급 시청 남음"도 계정 합계 기준 — 다른 기기가 쓴 몫이 빠진다.
-                emergencyRemaining = effectiveEmergencyRemaining(
-                    state.emergencyRemaining,
-                    settings.emergencyAllowance,
-                    state.cachedOtherDeviceEmergencyUses(),
-                ),
-                monitoringEnabled = settings.monitoringEnabled,
-                hardcoreMode = settings.hardcoreMode,
-                streak = state.streak,
-                scheduleWindow = scheduleWindow,
-                syncWarning = syncWarning,
-                monitorWarning = monitorWarning,
-                onFixPermissions = {
-                    granted = checker.snapshot()
-                    showPermissions = true
-                },
-                nowMillis = nowMillis,
-                onStartFocus = { delayMinutes, durationMinutes ->
-                    scope.launch {
-                        if (delayMinutes > 0) {
-                            stateStore.scheduleFocus(
-                                delayEndMillis = System.currentTimeMillis() + minutesToMillis(delayMinutes),
-                                durationMinutes = durationMinutes,
-                            )
-                        } else {
-                            stateStore.startFocus(System.currentTimeMillis() + minutesToMillis(durationMinutes))
-                        }
-                    }
-                },
-                // A session already active is asked to stop (10-minute cooldown, see
-                // FOCUS_STOP_COOLDOWN_MILLIS); a not-yet-started scheduled session is canceled
-                // outright, since it never started blocking. Re-read state fresh rather than
-                // trusting the composable's snapshot, in case it's a tick stale.
-                onStopFocus = {
-                    scope.launch {
-                        val now = System.currentTimeMillis()
-                        val current = stateStore.state.first()
-                        if (current.focusActiveAt(now)) {
-                            stateStore.requestFocusStop(now)
-                        } else {
-                            stateStore.clearFocus()
-                        }
-                    }
-                },
-                onCancelFocusStop = { scope.launch { stateStore.cancelFocusStop() } },
-                onManualBlockChange = { scope.launch { stateStore.setManuallyBlocked(it) } },
-                onMonitoringChange = { scope.launch { settingsStore.setMonitoringEnabled(it) } },
-                modifier = contentModifier,
-            )
-
-            Tab.DASHBOARD -> {
-                // 로컬 기록과 서버 기록을 날짜별 max로 합친다(합산 금지 — 서버 합계에 이 기기
-                // 몫이 이미 들어 있다). 규칙은 확장 `lib/historyMerge.js`와 같아야 한다.
-                val merged = mergeHistories(
-                    localUsage = state.usageHistory,
-                    localEmergencyMillis = state.emergencyMillisHistory,
-                    localEmergencyUses = state.emergencyUsesByDate(),
-                    serverRows = serverHistory.orEmpty(),
-                )
-                DashboardScreen(
-                    today = today,
-                    usageHistory = merged.usage,
-                    usageHistoryHourly = state.usageHistoryHourly,
-                    emergencyHistory = merged.emergency,
-                    limitHistory = state.limitHistory,
-                    limitConfig = settings.limit,
-                    historySource = when {
-                        serverHistory != null -> HistorySource.MERGED
-                        account.signedIn -> HistorySource.LOCAL_ONLY
-                        else -> HistorySource.SIGNED_OUT
-                    },
-                    streak = state.streak,
-                    achievements = state.achievements,
+        // Insets the bars already pad for are marked consumed, so a screen's own imePadding()
+        // only adds what the keyboard covers beyond the navigation bar.
+        val contentModifier = Modifier
+            .padding(padding)
+            .consumeWindowInsets(padding)
+        Crossfade(targetState = tab, animationSpec = tween(TAB_FADE_MILLIS), label = "tab") { shownTab ->
+            when (shownTab) {
+                Tab.HOME -> HomeScreen(
+                    usedMillis = effectiveUsedMillis,
+                    limitMillis = limitMillis,
+                    blockReason = blockReason,
+                    focusEndMillis = state.focusEndMillis,
+                    focusDelayEndMillis = state.focusDelayEndMillis,
+                    focusDelayDurationMinutes = state.focusDelayDurationMinutes,
+                    focusStopRequestedAtMillis = state.focusStopRequestedAtMillis,
+                    manuallyBlocked = state.manuallyBlocked,
+                    // 홈 화면의 "긴급 시청 남음"도 계정 합계 기준 — 다른 기기가 쓴 몫이 빠진다.
+                    emergencyRemaining = effectiveEmergencyRemaining(
+                        state.emergencyRemaining,
+                        settings.emergencyAllowance,
+                        state.cachedOtherDeviceEmergencyUses(),
+                    ),
+                    monitoringEnabled = settings.monitoringEnabled,
                     hardcoreMode = settings.hardcoreMode,
-                    chartRangeDays = settings.chartRangeDays,
-                    // Local-only display preference: written directly rather than through
-                    // editSettings, since it isn't part of the account-synced settings row.
-                    onChartRangeChange = { scope.launch { settingsStore.setChartRangeDays(it) } },
+                    streak = state.streak,
+                    scheduleWindow = scheduleWindow,
+                    syncWarning = syncWarning,
+                    monitorWarning = monitorWarning,
+                    onFixPermissions = {
+                        granted = checker.snapshot()
+                        showPermissions = true
+                    },
+                    nowMillis = nowMillis,
+                    onStartFocus = { delayMinutes, durationMinutes ->
+                        scope.launch {
+                            if (delayMinutes > 0) {
+                                stateStore.scheduleFocus(
+                                    delayEndMillis = System.currentTimeMillis() + minutesToMillis(delayMinutes),
+                                    durationMinutes = durationMinutes,
+                                )
+                            } else {
+                                stateStore.startFocus(System.currentTimeMillis() + minutesToMillis(durationMinutes))
+                            }
+                        }
+                    },
+                    // A session already active is asked to stop (10-minute cooldown, see
+                    // FOCUS_STOP_COOLDOWN_MILLIS); a not-yet-started scheduled session is canceled
+                    // outright, since it never started blocking. Re-read state fresh rather than
+                    // trusting the composable's snapshot, in case it's a tick stale.
+                    onStopFocus = {
+                        scope.launch {
+                            val now = System.currentTimeMillis()
+                            val current = stateStore.state.first()
+                            if (current.focusActiveAt(now)) {
+                                stateStore.requestFocusStop(now)
+                            } else {
+                                stateStore.clearFocus()
+                            }
+                        }
+                    },
+                    onCancelFocusStop = { scope.launch { stateStore.cancelFocusStop() } },
+                    onManualBlockChange = { scope.launch { stateStore.setManuallyBlocked(it) } },
+                    onMonitoringChange = { scope.launch { settingsStore.setMonitoringEnabled(it) } },
+                    modifier = contentModifier,
+                )
+
+                Tab.DASHBOARD -> {
+                    // 로컬 기록과 서버 기록을 날짜별 max로 합친다(합산 금지 — 서버 합계에 이 기기
+                    // 몫이 이미 들어 있다). 규칙은 확장 `lib/historyMerge.js`와 같아야 한다.
+                    val merged = mergeHistories(
+                        localUsage = state.usageHistory,
+                        localEmergencyMillis = state.emergencyMillisHistory,
+                        localEmergencyUses = state.emergencyUsesByDate(),
+                        serverRows = serverHistory.orEmpty(),
+                    )
+                    DashboardScreen(
+                        today = today,
+                        usageHistory = merged.usage,
+                        usageHistoryHourly = state.usageHistoryHourly,
+                        emergencyHistory = merged.emergency,
+                        limitHistory = state.limitHistory,
+                        limitConfig = settings.limit,
+                        historySource = when {
+                            serverHistory != null -> HistorySource.MERGED
+                            account.signedIn -> HistorySource.LOCAL_ONLY
+                            else -> HistorySource.SIGNED_OUT
+                        },
+                        streak = state.streak,
+                        achievements = state.achievements,
+                        hardcoreMode = settings.hardcoreMode,
+                        chartRangeDays = settings.chartRangeDays,
+                        // Local-only display preference: written directly rather than through
+                        // editSettings, since it isn't part of the account-synced settings row.
+                        onChartRangeChange = { scope.launch { settingsStore.setChartRangeDays(it) } },
+                        modifier = contentModifier,
+                    )
+                }
+
+                Tab.SETTINGS -> SettingsScreen(
+                    settings = settings,
+                    hardcoreCooldownRemaining = hardcoreCooldownRemainingMillis(
+                        settings.hardcoreDisableRequestedAt,
+                        nowMillis,
+                    ),
+                    accountEmail = account.email,
+                    accountLoading = account.loading,
+                    onSignInClick = { showAuth = true },
+                    onSignOut = {
+                        scope.launch {
+                            val result = authRepository.signOut()
+                            if (result is AuthResult.Failed) {
+                                Toast.makeText(context, result.error.text(context), Toast.LENGTH_SHORT).show()
+                            }
+                            // 세션이 실제로 사라졌으면 진단 기록도 같이 지운다. 남겨두면 이전 계정의
+                            // "마지막 성공" 시각이 다음 계정의 24시간 경고 판정에 그대로 끼어들어
+                            // 정당한 경고가 죽는다(확장 options.js의 로그아웃과 같은 규칙,
+                            // documents/BACKEND.md "로그아웃/계정 삭제 시 양쪽 다 지운다").
+                            // 판정 근거는 shouldClearDiagnosticsAfterSignOut의 주석 참고 — 실패해도
+                            // 세션이 사라지는 경우가 있어 결과 코드가 아니라 세션 유무로 가른다.
+                            // 긴급 시청 버킷 캐시는 일부러 남긴다(로그아웃이 우회로가 되면 안 된다).
+                            if (shouldClearDiagnosticsAfterSignOut(authRepository.currentUserIdOrNull() != null)) {
+                                stateStore.clearDiagnostics()
+                            }
+                        }
+                    },
+                    deleteAccountInFlight = deleteAccountBusy,
+                    // Unlike a sign-out, which leaves this device's data in place for the next
+                    // sign-in, deletion has to take the local copy with it: the account it was
+                    // synced from no longer exists. Local wipe only on success, and written
+                    // straight to the stores rather than through editSettings, which would try
+                    // to push the reset back up to the row that was just deleted.
+                    onDeleteAccount = {
+                        if (!deleteAccountBusy) {
+                            scope.launch {
+                                deleteAccountBusy = true
+                                val result = authRepository.deleteAccount()
+                                if (result is AuthResult.Success) {
+                                    stateStore.clearAccountData()
+                                    settingsStore.resetToDefaults()
+                                }
+                                deleteAccountBusy = false
+                                val notice = when (result) {
+                                    is AuthResult.Failed -> result.error.text(context)
+                                    else -> context.getString(R.string.settings_account_deleted)
+                                }
+                                Toast.makeText(context, notice, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    // 변경은 전부 "지금 저장돼 있는 값 -> 저장하려는 값" 변환으로 넘긴다. 화면
+                    // 스냅샷이 아니라 관문이 읽은 최신 값을 기준으로 판정·저장해야 낡은 값으로
+                    // 덮어쓰는 일이 없다.
+                    onDailyLimitChange = { minutes ->
+                        editSettings { it.copy(limit = it.limit.copy(dailyLimitMinutes = minutes)) }
+                    },
+                    onByDayChange = { index, minutes ->
+                        editSettings { current ->
+                            val updated = current.limit.byDayMinutes.toMutableList()
+                            if (index in updated.indices) updated[index] = minutes
+                            current.copy(limit = current.limit.copy(byDayMinutes = updated))
+                        }
+                    },
+                    onFrequencyChange = { frequency ->
+                        editSettings { it.copy(limit = it.limit.copy(frequency = frequency)) }
+                    },
+                    onEmergencyAllowanceChange = { count -> editSettings { it.copy(emergencyAllowance = count) } },
+                    onEmergencyResetChange = { frequency ->
+                        editSettings { it.copy(emergencyResetFrequency = frequency) }
+                    },
+                    onAlarmIntervalChange = { minutes -> editSettings { it.copy(alarmIntervalMinutes = minutes) } },
+                    onAlarmMilestonesChange = { enabled -> editSettings { it.copy(alarmMilestonesEnabled = enabled) } },
+                    // 감시 대상 목록은 이 기기만의 값이라 서버로 밀지 않는다(Settings.watchYouTubeMusic 주석).
+                    onWatchMusicChange = { scope.launch { settingsStore.setWatchYouTubeMusic(it) } },
+                    // 하드코어 켜기와 해제 **요청**은 관문이 막지 않는다 — 해제는 1시간 쿨다운이라는
+                    // 별개 관문이 담당하고, 여기서 또 막으면 요청 자체를 저장할 수 없다.
+                    onHardcoreEnable = {
+                        editSettings { it.copy(hardcoreMode = true, hardcoreDisableRequestedAt = null) }
+                    },
+                    onHardcoreDisableRequest = {
+                        val requestedAt = System.currentTimeMillis()
+                        editSettings { it.copy(hardcoreDisableRequestedAt = requestedAt) }
+                    },
+                    onHardcoreDisableCancel = { editSettings { it.copy(hardcoreDisableRequestedAt = null) } },
+                    scheduleWindows = settings.scheduleWindows,
+                    onScheduleWindowsChange = { windows -> editSettings { it.copy(scheduleWindows = windows) } },
+                    // 방금 이 화면에서 막힌 것과, 오프라인 대기분이 서버 기준 재검증에서 막혀 버려진
+                    // 것을 한 카드에 같이 띄운다. 후자는 사용자가 그 자리에 없을 때(백그라운드 동기화)
+                    // 일어나므로 저장해뒀다가 보여주지 않으면 "저장한 값이 조용히 사라진" 것이 된다
+                    // (QA_REVIEW §10.4).
+                    hardcoreViolations = hardcoreRejection + state.pendingSettingsRejected.mapNotNull {
+                        runCatching { HardcoreViolation.valueOf(it) }.getOrNull()
+                    },
+                    onDismissHardcoreViolations = {
+                        hardcoreRejection = emptyList()
+                        scope.launch { stateStore.savePendingSettingsRejected(emptySet()) }
+                    },
+                    lastSyncSuccessAtMillis = state.lastSyncSuccessAtMillis,
+                    diagnosticEvents = state.diagnosticEvents,
+                    onClearDiagnostics = { scope.launch { stateStore.clearDiagnostics() } },
+                    // 클립보드에 나가는 건 시각·종류·코드뿐이다 — buildDiagnosticsReport가 그것만
+                    // 조립하고, 코드 자체도 저장 시점에 이미 걸러진 값이다
+                    // (diagnostics/SyncDiagnostics.kt의 "민감정보 금지" 주석 참고).
+                    onCopyDiagnostics = {
+                        val report = buildDiagnosticsReport(state.lastSyncSuccessAtMillis, state.diagnosticEvents)
+                        val clipLabel = context.getString(R.string.settings_diagnostics_clip_label)
+                        context.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_diagnostics_copied),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    language = language,
+                    onLanguageChange = { selected ->
+                        val activity = context as? Activity
+                        if (activity != null && AppLocales.set(activity, selected)) {
+                            language = selected
+                            // API 33 미만에서는 떠 있는 감시 서비스가 붙을 때 입은 언어로 알림·차단 화면을
+                            // 계속 그린다. 내렸다 올려야 새 언어로 다시 붙는다(33+는 시스템이 알아서 넘겨준다).
+                            if (!AppLocales.systemHandlesLanguage && ready && settings.monitoringEnabled) {
+                                UsageMonitorService.stop(context)
+                                UsageMonitorService.start(context)
+                            }
+                        }
+                    },
                     modifier = contentModifier,
                 )
             }
-
-            Tab.SETTINGS -> SettingsScreen(
-                settings = settings,
-                hardcoreCooldownRemaining = hardcoreCooldownRemainingMillis(
-                    settings.hardcoreDisableRequestedAt,
-                    nowMillis,
-                ),
-                accountEmail = account.email,
-                accountLoading = account.loading,
-                onSignInClick = { showAuth = true },
-                onSignOut = {
-                    scope.launch {
-                        val result = authRepository.signOut()
-                        if (result is AuthResult.Failed) {
-                            Toast.makeText(context, result.error.text(context), Toast.LENGTH_SHORT).show()
-                        }
-                        // 세션이 실제로 사라졌으면 진단 기록도 같이 지운다. 남겨두면 이전 계정의
-                        // "마지막 성공" 시각이 다음 계정의 24시간 경고 판정에 그대로 끼어들어
-                        // 정당한 경고가 죽는다(확장 options.js의 로그아웃과 같은 규칙,
-                        // documents/BACKEND.md "로그아웃/계정 삭제 시 양쪽 다 지운다").
-                        // 판정 근거는 shouldClearDiagnosticsAfterSignOut의 주석 참고 — 실패해도
-                        // 세션이 사라지는 경우가 있어 결과 코드가 아니라 세션 유무로 가른다.
-                        // 긴급 시청 버킷 캐시는 일부러 남긴다(로그아웃이 우회로가 되면 안 된다).
-                        if (shouldClearDiagnosticsAfterSignOut(authRepository.currentUserIdOrNull() != null)) {
-                            stateStore.clearDiagnostics()
-                        }
-                    }
-                },
-                deleteAccountInFlight = deleteAccountBusy,
-                // Unlike a sign-out, which leaves this device's data in place for the next
-                // sign-in, deletion has to take the local copy with it: the account it was
-                // synced from no longer exists. Local wipe only on success, and written
-                // straight to the stores rather than through editSettings, which would try
-                // to push the reset back up to the row that was just deleted.
-                onDeleteAccount = {
-                    if (!deleteAccountBusy) {
-                        scope.launch {
-                            deleteAccountBusy = true
-                            val result = authRepository.deleteAccount()
-                            if (result is AuthResult.Success) {
-                                stateStore.clearAccountData()
-                                settingsStore.resetToDefaults()
-                            }
-                            deleteAccountBusy = false
-                            val notice = when (result) {
-                                is AuthResult.Failed -> result.error.text(context)
-                                else -> context.getString(R.string.settings_account_deleted)
-                            }
-                            Toast.makeText(context, notice, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                // 변경은 전부 "지금 저장돼 있는 값 -> 저장하려는 값" 변환으로 넘긴다. 화면
-                // 스냅샷이 아니라 관문이 읽은 최신 값을 기준으로 판정·저장해야 낡은 값으로
-                // 덮어쓰는 일이 없다.
-                onDailyLimitChange = { minutes ->
-                    editSettings { it.copy(limit = it.limit.copy(dailyLimitMinutes = minutes)) }
-                },
-                onByDayChange = { index, minutes ->
-                    editSettings { current ->
-                        val updated = current.limit.byDayMinutes.toMutableList()
-                        if (index in updated.indices) updated[index] = minutes
-                        current.copy(limit = current.limit.copy(byDayMinutes = updated))
-                    }
-                },
-                onFrequencyChange = { frequency ->
-                    editSettings { it.copy(limit = it.limit.copy(frequency = frequency)) }
-                },
-                onEmergencyAllowanceChange = { count -> editSettings { it.copy(emergencyAllowance = count) } },
-                onEmergencyResetChange = { frequency ->
-                    editSettings { it.copy(emergencyResetFrequency = frequency) }
-                },
-                onAlarmIntervalChange = { minutes -> editSettings { it.copy(alarmIntervalMinutes = minutes) } },
-                onAlarmMilestonesChange = { enabled -> editSettings { it.copy(alarmMilestonesEnabled = enabled) } },
-                // 감시 대상 목록은 이 기기만의 값이라 서버로 밀지 않는다(Settings.watchYouTubeMusic 주석).
-                onWatchMusicChange = { scope.launch { settingsStore.setWatchYouTubeMusic(it) } },
-                // 하드코어 켜기와 해제 **요청**은 관문이 막지 않는다 — 해제는 1시간 쿨다운이라는
-                // 별개 관문이 담당하고, 여기서 또 막으면 요청 자체를 저장할 수 없다.
-                onHardcoreEnable = {
-                    editSettings { it.copy(hardcoreMode = true, hardcoreDisableRequestedAt = null) }
-                },
-                onHardcoreDisableRequest = {
-                    val requestedAt = System.currentTimeMillis()
-                    editSettings { it.copy(hardcoreDisableRequestedAt = requestedAt) }
-                },
-                onHardcoreDisableCancel = { editSettings { it.copy(hardcoreDisableRequestedAt = null) } },
-                scheduleWindows = settings.scheduleWindows,
-                onScheduleWindowsChange = { windows -> editSettings { it.copy(scheduleWindows = windows) } },
-                // 방금 이 화면에서 막힌 것과, 오프라인 대기분이 서버 기준 재검증에서 막혀 버려진
-                // 것을 한 카드에 같이 띄운다. 후자는 사용자가 그 자리에 없을 때(백그라운드 동기화)
-                // 일어나므로 저장해뒀다가 보여주지 않으면 "저장한 값이 조용히 사라진" 것이 된다
-                // (QA_REVIEW §10.4).
-                hardcoreViolations = hardcoreRejection + state.pendingSettingsRejected.mapNotNull {
-                    runCatching { HardcoreViolation.valueOf(it) }.getOrNull()
-                },
-                onDismissHardcoreViolations = {
-                    hardcoreRejection = emptyList()
-                    scope.launch { stateStore.savePendingSettingsRejected(emptySet()) }
-                },
-                lastSyncSuccessAtMillis = state.lastSyncSuccessAtMillis,
-                diagnosticEvents = state.diagnosticEvents,
-                onClearDiagnostics = { scope.launch { stateStore.clearDiagnostics() } },
-                // 클립보드에 나가는 건 시각·종류·코드뿐이다 — buildDiagnosticsReport가 그것만
-                // 조립하고, 코드 자체도 저장 시점에 이미 걸러진 값이다
-                // (diagnostics/SyncDiagnostics.kt의 "민감정보 금지" 주석 참고).
-                onCopyDiagnostics = {
-                    val report = buildDiagnosticsReport(state.lastSyncSuccessAtMillis, state.diagnosticEvents)
-                    val clipLabel = context.getString(R.string.settings_diagnostics_clip_label)
-                    context.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.settings_diagnostics_copied),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                },
-                language = language,
-                onLanguageChange = { selected ->
-                    val activity = context as? Activity
-                    if (activity != null && AppLocales.set(activity, selected)) {
-                        language = selected
-                        // API 33 미만에서는 떠 있는 감시 서비스가 붙을 때 입은 언어로 알림·차단 화면을
-                        // 계속 그린다. 내렸다 올려야 새 언어로 다시 붙는다(33+는 시스템이 알아서 넘겨준다).
-                        if (!AppLocales.systemHandlesLanguage && ready && settings.monitoringEnabled) {
-                            UsageMonitorService.stop(context)
-                            UsageMonitorService.start(context)
-                        }
-                    }
-                },
-                modifier = contentModifier,
-            )
         }
     }
 }

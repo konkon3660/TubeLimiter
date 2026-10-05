@@ -2,7 +2,6 @@
 <resources>
     <!-- app_name is deliberately not translated: the product name is the same everywhere. -->
 
-    <string name="app_header_title">🎯 TubeLimiter</string>
     <string name="nav_home">Home</string>
     <string name="nav_dashboard">Stats</string>
     <string name="nav_settings">Settings</string>
@@ -21,11 +20,16 @@
     <string name="count_times">×%1$d</string>
     <string name="unlimited">No limit</string>
     <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
 
     <string name="onboarding_title">Permissions</string>
     <string name="onboarding_intro">Allow these four, in order, and TubeLimiter can measure and block YouTube.</string>
     <string name="onboarding_status_granted">Done</string>
     <string name="onboarding_status_missing">Not yet</string>
+    <string name="onboarding_status_next">Next step</string>
+    <string name="onboarding_progress">Granted %1$d of %2$d</string>
     <string name="onboarding_action_open_settings">Open settings</string>
     <string name="onboarding_action_request">Allow</string>
     <string name="permission_usage_access_title">Usage access</string>
@@ -149,6 +153,13 @@
     <string name="dashboard_hourly_note">This chart shows only this device — the hourly breakdown never leaves it.</string>
     <string name="dashboard_hour_start">00:00</string>
     <string name="dashboard_hour_end">23:00</string>
+    <string name="dashboard_legend_perfect">Perfect</string>
+    <string name="dashboard_legend_success">Under limit</string>
+    <string name="dashboard_legend_over">Over limit</string>
+    <string name="dashboard_legend_empty">No data</string>
+    <string name="dashboard_heatmap_summary">Perfect: %1$d, under limit: %2$d, over limit: %3$d</string>
+    <string name="dashboard_badge_unlocked">%1$d-day badge, earned</string>
+    <string name="dashboard_badge_locked">%1$d-day badge, locked</string>
 
     <string name="level_tier_legend">Legend</string>
     <string name="level_tier_master">Master</string>
@@ -207,7 +218,7 @@
     <string name="settings_schedule">Scheduled blocks</string>
     <string name="settings_schedule_intro">Blocks automatically on the days and hours you pick, whatever your limit says. Like focus mode, an emergency pass won\'t get around it.</string>
     <string name="settings_schedule_default_label">Nights</string>
-    <string name="settings_schedule_add">+ Add a window</string>
+    <string name="settings_schedule_add">Add a window</string>
     <string name="settings_schedule_label">Label</string>
     <string name="settings_schedule_start">From</string>
     <string name="settings_schedule_end">To</string>

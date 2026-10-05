@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Full-screen blocker drawn over YouTube by BlockOverlay. Reason and explanation sit in the
+    middle of the screen; the actions sit at the bottom within thumb reach. The middle scrolls,
+    so the text cannot push the buttons off screen at the largest system font size.
+    BlockOverlay adds the system-bar and cutout insets to the root's padding.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/overlay_background"
+    android:orientation="vertical"
+    android:padding="@dimen/overlay_edge_padding"
+    tools:ignore="Overdraw">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="@dimen/overlay_icon"
+                android:layout_height="@dimen/overlay_icon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_block"
+                android:tint="@color/overlay_accent" />
+
+            <TextView
+                android:id="@+id/block_overlay_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/overlay_space_lg"
+                android:accessibilityHeading="true"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.TubeLimiter.Overlay.Title"
+                tools:targetApi="28"
+                tools:text="@string/block_reason_usage_limit" />
+
+            <TextView
+                android:id="@+id/block_overlay_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/overlay_space_md"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.TubeLimiter.Overlay.Body"
+                tools:text="@string/block_overlay_manual" />
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/block_overlay_emergency"
+        style="@style/Widget.TubeLimiter.Overlay.Button.Primary"
+        android:layout_marginTop="@dimen/overlay_space_lg"
+        tools:text="@string/block_overlay_go_home" />
+
+    <Button
+        android:id="@+id/block_overlay_go_home"
+        style="@style/Widget.TubeLimiter.Overlay.Button.Secondary"
+        android:layout_marginTop="@dimen/overlay_space_sm"
+        android:text="@string/block_overlay_go_home" />
+</LinearLayout>

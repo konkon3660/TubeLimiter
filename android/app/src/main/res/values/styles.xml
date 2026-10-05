@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Block overlay text: Material 3 headlineMedium / bodyLarge. -->
+    <style name="TextAppearance.TubeLimiter.Overlay.Title" parent="android:TextAppearance.Material">
+        <item name="android:textSize">@dimen/overlay_text_title</item>
+        <item name="android:textColor">@color/overlay_on_background</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="TextAppearance.TubeLimiter.Overlay.Body" parent="android:TextAppearance.Material">
+        <item name="android:textSize">@dimen/overlay_text_body</item>
+        <item name="android:textColor">@color/overlay_on_background_variant</item>
+    </style>
+
+    <!--
+        Full-width 56dp pill buttons at the bottom of the overlay, where a thumb rests. Flat
+        (no platform elevation animator) and not all-caps, unlike the framework Button.
+    -->
+    <style name="Widget.TubeLimiter.Overlay.Button" parent="android:Widget.Material.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/overlay_button_height</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">@dimen/overlay_button_padding_horizontal</item>
+        <item name="android:paddingEnd">@dimen/overlay_button_padding_horizontal</item>
+        <item name="android:textSize">@dimen/overlay_text_button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="Widget.TubeLimiter.Overlay.Button.Primary">
+        <item name="android:background">@drawable/bg_overlay_button_primary</item>
+        <item name="android:textColor">@color/overlay_on_button_primary</item>
+    </style>
+
+    <style name="Widget.TubeLimiter.Overlay.Button.Secondary">
+        <item name="android:background">@drawable/bg_overlay_button_secondary</item>
+        <item name="android:textColor">@color/overlay_on_background</item>
+    </style>
+</resources>

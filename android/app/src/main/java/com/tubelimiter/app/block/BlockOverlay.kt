@@ -1,19 +1,18 @@
 package com.tubelimiter.app.block
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.provider.Settings
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.tubelimiter.app.R
 import com.tubelimiter.app.limit.BlockReason
 import com.tubelimiter.app.limit.isUnlimited
@@ -141,68 +140,45 @@ class BlockOverlay(private val context: Context) {
         shownRender = null
     }
 
+    /**
+     * Layout, colors, sizes and text styles all come from resources (`layout/block_overlay.xml`
+     * and the `overlay_*` values); this only binds the render to it.
+     */
+    // No parent to inflate against: the root goes straight to WindowManager, which supplies
+    // its own layout params in show().
+    @SuppressLint("InflateParams")
     private fun buildView(render: BlockRender, onEmergency: () -> Unit): View {
-        val pad = dp(32)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(pad, pad, pad, pad)
+        val root = LayoutInflater.from(context).inflate(R.layout.block_overlay, null)
+        root.findViewById<TextView>(R.id.block_overlay_title).text = context.getString(render.reason.messageRes())
+        root.findViewById<TextView>(R.id.block_overlay_subtitle).text = render.subtitleText(context)
 
-            addView(
-                text(
-                    context.getString(render.reason.messageRes()),
-                    sizeSp = 26f,
-                    color = Color.WHITE,
-                    bold = true,
-                ),
-            )
-            addView(
-                text(
-                    render.subtitleText(context),
-                    sizeSp = 16f,
-                    color = Color.parseColor("#94A3B8"),
-                    topMarginDp = 12,
-                ),
-            )
-
-            render.emergencyLabel(context)?.let { label ->
-                addView(button(label, topMarginDp = 28) { onEmergency() })
-            }
-            addView(button(context.getString(R.string.block_overlay_go_home), topMarginDp = 12) { goHome() })
+        val emergency = root.findViewById<Button>(R.id.block_overlay_emergency)
+        val emergencyLabel = render.emergencyLabel(context)
+        if (emergencyLabel != null) {
+            emergency.text = emergencyLabel
+            emergency.setOnClickListener { onEmergency() }
+        } else {
+            emergency.visibility = View.GONE
         }
+        root.findViewById<Button>(R.id.block_overlay_go_home).setOnClickListener { goHome() }
+
+        applySystemBarInsets(root)
+        return root
     }
 
-    private fun text(
-        value: String,
-        sizeSp: Float,
-        color: Int,
-        bold: Boolean = false,
-        topMarginDp: Int = 0,
-    ) = TextView(context).apply {
-        text = value
-        setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        gravity = Gravity.CENTER
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(topMarginDp) }
-    }
-
-    private fun button(label: String, topMarginDp: Int, onClick: () -> Unit) =
-        Button(context).apply {
-            text = label
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(topMarginDp)
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
+    /**
+     * The window is laid out under the status bar, navigation bar and camera cutout
+     * (FLAG_LAYOUT_NO_LIMITS), so the root pads itself out of them — otherwise the bottom buttons
+     * would sit under the gesture bar.
+     */
+    private fun applySystemBarInsets(root: View) {
+        val edge = root.resources.getDimensionPixelSize(R.dimen.overlay_edge_padding)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(edge + bars.left, edge + bars.top, edge + bars.right, edge + bars.bottom)
+            insets
         }
+    }
 
     private fun goHome() {
         val home = Intent(Intent.ACTION_MAIN).apply {
@@ -212,7 +188,4 @@ class BlockOverlay(private val context: Context) {
         runCatching { context.startActivity(home) }
             .onFailure { Log.e(TAG, "Failed to go home", it) }
     }
-
-    private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density).toInt()
 }
