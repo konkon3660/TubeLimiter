@@ -82,12 +82,12 @@ class UsageStatsReader(context: Context) {
 
         while (events.getNextEvent(event)) {
             val bucket = byPackage[event.packageName] ?: continue
+            // STOPPED는 보지 않는다. 같은 화면이면 PAUSED가 늘 먼저 오고, 다른 화면의 STOPPED는
+            // 다음 화면이 RESUMED된 **뒤에** 온다. 링크로 열면 유튜브가 중계 화면을 거쳐
+            // 메인 화면을 띄우는데, 그 중계 화면의 STOPPED를 "꺼짐"으로 읽어 세션 전체를 놓쳤다.
             val type = when (event.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> UsageTransition.Type.FOREGROUND
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED,
-                -> UsageTransition.Type.BACKGROUND
-
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageTransition.Type.BACKGROUND
                 else -> continue
             }
             bucket += UsageTransition(event.timeStamp, type)
