@@ -29,7 +29,11 @@ import {
   ACCOUNT_DELETE_REMOVED_KEYS,
   resolveSettingsCacheAfterPull
 } from '../lib/accountReset.js';
-import { normalizeWhitelistEntry, whitelistEntryError } from '../lib/whitelist.js';
+import {
+  normalizeWhitelistEntry,
+  whitelistEntryError,
+  whitelistVideoId
+} from '../lib/whitelist.js';
 import { applyI18n, t, tCount } from '../lib/i18n.js';
 
 applyI18n();
@@ -197,6 +201,15 @@ async function persistSettings(patch) {
   return { ok: true, offline: false };
 }
 
+/** persistSettings 실패 결과를 화면 문구로. */
+function saveFailureText(result) {
+  return result.violations
+    ? `${t('options_hardcore_blocked')} ${result.violations
+        .map((violation) => t(violation.messageKey))
+        .join(', ')}`
+    : t('options_save_failed', [result.error.message]);
+}
+
 /**
  * 오프라인 저장: 대기분에 쌓고, 로컬 캐시도 같이 갱신한다.
  * 캐시를 함께 쓰는 이유는 차단 판정이 그 값을 보기 때문이다 — 서버에 못 올렸다고 방금 줄인 한도가
@@ -249,55 +262,186 @@ document.getElementById('cancelHardcoreOffButton').addEventListener('click', () 
   updateHardcoreFields({ hardcore_disable_requested_at: null });
 });
 
+// --- 화이트리스트 영상 미리보기 ---
+// 영상 ID만 봐서는 무슨 영상인지 알 수 없어서 썸네일과 제목을 붙인다. 썸네일은 i.ytimg.com의
+// 고정 주소라 바로 띄우고, 제목·채널은 YouTube oEmbed에서 받는다 (host_permissions에 youtube.com이
+// 있어 CORS 없이 된다). 받은 값은 화면에만 쓰고 저장하지 않는다 — 동기화되는 whitelist는 계속
+// 문자열 목록이다.
+const videoInfoCache = new Map();
+
+/** `{ title, author }`, 없는 영상이면 `{ missing: true }`, 그 밖의 실패는 `{}`. */
+function fetchVideoInfo(videoId) {
+  if (!videoInfoCache.has(videoId)) {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const request = fetch(
+      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`,
+      { credentials: 'omit' }
+    )
+      .then(async (res) => {
+        // 400/404는 없는 영상(삭제·비공개, 또는 영상 ID가 아닌 낱말)이다. 401은 퍼가기가 막힌
+        // 영상이라 제목만 못 받을 뿐 영상은 있다.
+        if (res.status === 400 || res.status === 404) return { missing: true };
+        if (!res.ok) return {};
+        const data = await res.json();
+        return { title: data.title || '', author: data.author_name || '' };
+      })
+      .catch(() => {
+        // 네트워크 실패는 캐시에 남기지 않는다 — 다음 렌더에서 다시 시도한다.
+        videoInfoCache.delete(videoId);
+        return {};
+      });
+    videoInfoCache.set(videoId, request);
+  }
+  return videoInfoCache.get(videoId);
+}
+
+function buildVideoPreview(videoId) {
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const link = (className) => {
+    const a = document.createElement('a');
+    a.className = className;
+    a.href = watchUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  };
+
+  const thumb = link('whitelist-thumb');
+  const img = document.createElement('img');
+  img.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+  img.alt = '';
+  img.loading = 'lazy';
+  img.addEventListener('error', () => img.remove());
+  thumb.appendChild(img);
+
+  const meta = document.createElement('div');
+  meta.className = 'whitelist-meta';
+  const title = link('whitelist-title');
+  title.textContent = t('options_whitelist_title_loading');
+  const channel = document.createElement('span');
+  channel.className = 'whitelist-channel';
+  meta.append(title, channel);
+
+  fetchVideoInfo(videoId).then((info) => {
+    if (info.title) {
+      title.textContent = info.title;
+      channel.textContent = info.author;
+      return;
+    }
+    title.textContent = t(
+      info.missing ? 'options_whitelist_video_missing' : 'options_whitelist_title_unavailable'
+    );
+    // 없는 영상이면 i.ytimg.com이 회색 대체 이미지를 주므로 썸네일도 걷는다.
+    if (info.missing) img.remove();
+  });
+
+  return { thumb, meta };
+}
+
 let whitelist = [];
 const whitelistListEl = document.getElementById('whitelistList');
-function renderWhitelist() {
-  whitelistListEl.innerHTML = '';
-  whitelist.forEach((entry, idx) => {
-    const row = document.createElement('div');
-    row.className = 'whitelist-item';
+const whitelistErrorEl = document.getElementById('whitelistError');
 
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.value = entry;
-    input.dataset.idx = idx;
-
-    const removeButton = document.createElement('button');
-    removeButton.className = 'btn-secondary';
-    removeButton.dataset.remove = idx;
-    removeButton.textContent = t('action_delete');
-
-    row.appendChild(input);
-    row.appendChild(removeButton);
-
-    // 검증이 없던 시절에 저장됐거나 다른 기기에서 동기화돼 들어온 항목은 지금 규칙으로 해석이
-    // 안 될 수 있다. 그런 항목은 판정에서 무시되므로(blockDecision.js), 왜 안 먹는지를 여기서
-    // 밝힌다 — 안 그러면 "화이트리스트에 있는데 차단된다"로 보인다.
-    const invalidKey = whitelistEntryError(entry);
-    if (invalidKey) {
-      const warning = document.createElement('p');
-      warning.className = 'whitelist-invalid';
-      warning.textContent = `${t('options_whitelist_ignored')} ${t(invalidKey)}`;
-      row.appendChild(warning);
-    }
-
-    whitelistListEl.appendChild(row);
-  });
-  whitelistListEl.querySelectorAll('input').forEach((input) => {
-    input.addEventListener('change', (e) => {
-      whitelist[Number(e.target.dataset.idx)] = e.target.value;
-    });
-  });
-  whitelistListEl.querySelectorAll('button[data-remove]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      whitelist.splice(Number(e.target.dataset.remove), 1);
-      renderWhitelist();
-    });
-  });
+function showWhitelistError(text) {
+  whitelistErrorEl.textContent = text;
+  whitelistErrorEl.style.display = text ? '' : 'none';
 }
-document.getElementById('addWhitelistButton').addEventListener('click', () => {
+
+// 화이트리스트는 추가·수정·삭제하는 즉시 저장한다. 예전엔 "추가"가 화면 목록에만 넣고 실제
+// 저장은 맨 아래 "저장" 버튼이 했다. 추가 버튼을 누르면 등록된 줄 알고 넘어가기 쉬운데, 그러면
+// 서버와 백그라운드는 그 항목을 모른다 — 영상은 판정 전이라 잠깐 재생되다가 다음 판정(1분
+// 알람, 팝업을 열 때 생기는 창 포커스 이벤트)에서 꺼져서 "팝업을 열면 화이트리스트 영상이
+// 꺼진다"로 보였다. 하드코어 관문은 persistSettings가 그대로 태운다(추가는 거부, 삭제는 허용).
+let whitelistSaveQueue = Promise.resolve(true);
+
+/**
+ * `change(현재 목록 사본)`이 돌려준 새 목록을 저장한다. null이면 바꿀 게 없다는 뜻이다.
+ * 저장이 실패하면 목록은 그대로 두고 사유를 띄운다. 연달아 눌러도 순서대로 저장되게 줄을 세운다.
+ * @returns {Promise<boolean>} 저장됐거나 바꿀 게 없었으면 true
+ */
+function updateWhitelist(change) {
+  const run = whitelistSaveQueue.then(async () => {
+    const next = change([...whitelist]);
+    if (!next) return true;
+    let ok = false;
+    try {
+      const result = await persistSettings({ whitelist: next });
+      ok = result.ok;
+      if (ok) whitelist = next;
+      showWhitelistError(ok ? '' : saveFailureText(result));
+    } catch (e) {
+      showWhitelistError(t('options_save_failed', [e?.message ?? String(e)]));
+    }
+    renderWhitelist();
+    return ok;
+  });
+  whitelistSaveQueue = run.catch(() => false);
+  return run;
+}
+
+function buildWhitelistRow(entry, idx) {
+  const row = document.createElement('div');
+  row.className = 'whitelist-item';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = entry;
+  input.addEventListener('change', () => {
+    const value = input.value.trim();
+    const errorKey = whitelistEntryError(value);
+    if (errorKey) {
+      showWhitelistError(t(errorKey));
+      input.value = entry;
+      return;
+    }
+    // 추가할 때와 같은 정규화(영상 주소 → 영상 ID). 저장 중에 목록이 바뀌었으면 손대지 않는다.
+    const normalized = normalizeWhitelistEntry(value);
+    updateWhitelist((list) => {
+      if (list[idx] !== entry) return null;
+      list[idx] = normalized;
+      return [...new Set(list)];
+    });
+  });
+
+  const removeButton = document.createElement('button');
+  removeButton.className = 'btn-secondary';
+  removeButton.dataset.remove = idx;
+  removeButton.textContent = t('action_delete');
+  removeButton.addEventListener('click', () => {
+    updateWhitelist((list) => (list[idx] === entry ? list.filter((_, i) => i !== idx) : null));
+  });
+
+  const videoId = whitelistVideoId(entry);
+  if (videoId) {
+    const { thumb, meta } = buildVideoPreview(videoId);
+    row.classList.add('whitelist-video');
+    meta.appendChild(input);
+    row.append(thumb, meta);
+  } else {
+    row.appendChild(input);
+  }
+  row.appendChild(removeButton);
+
+  // 검증이 없던 시절에 저장됐거나 다른 기기에서 동기화돼 들어온 항목은 지금 규칙으로 해석이
+  // 안 될 수 있다. 그런 항목은 판정에서 무시되므로(blockDecision.js), 왜 안 먹는지를 여기서
+  // 밝힌다 — 안 그러면 "화이트리스트에 있는데 차단된다"로 보인다.
+  const invalidKey = whitelistEntryError(entry);
+  if (invalidKey) {
+    const warning = document.createElement('p');
+    warning.className = 'whitelist-invalid';
+    warning.textContent = `${t('options_whitelist_ignored')} ${t(invalidKey)}`;
+    row.appendChild(warning);
+  }
+
+  return row;
+}
+
+function renderWhitelist() {
+  whitelistListEl.replaceChildren(...whitelist.map(buildWhitelistRow));
+}
+document.getElementById('addWhitelistButton').addEventListener('click', async () => {
+  if (accessState === ACCESS_STATE.signedOut) return;
   const input = document.getElementById('whitelistInput');
-  const errorEl = document.getElementById('whitelistError');
   const value = input.value.trim();
   if (!value) return;
 
@@ -306,16 +450,17 @@ document.getElementById('addWhitelistButton').addEventListener('click', () => {
   // 안 먹는 항목을 남겨두면 사용자는 화이트리스트가 동작한다고 믿는다.
   const errorKey = whitelistEntryError(value);
   if (errorKey) {
-    errorEl.textContent = t(errorKey);
-    errorEl.style.display = '';
+    showWhitelistError(t(errorKey));
     return;
   }
 
-  errorEl.textContent = '';
-  errorEl.style.display = 'none';
-  whitelist.push(normalizeWhitelistEntry(value));
-  input.value = '';
-  renderWhitelist();
+  // 영상 주소를 여러 번 붙여넣어도 같은 영상 ID라 한 줄만 남는다.
+  const normalized = normalizeWhitelistEntry(value);
+  // 입력값은 저장에 성공했을 때만 비운다 — 하드코어 거부 등으로 실패하면 고쳐 쓸 수 있게 남긴다.
+  const saved = await updateWhitelist((list) =>
+    list.includes(normalized) ? null : [...list, normalized]
+  );
+  if (saved) input.value = '';
 });
 
 // --- 예약 차단(요일별 반복 시간대 자동 차단) ---
@@ -532,11 +677,7 @@ document.getElementById('saveButton').addEventListener('click', async () => {
   // 경로가 남는다 — 판정은 persistSettings 안의 planSettingsSave가 한다.
   const result = await persistSettings(settings);
   if (!result.ok) {
-    statusEl.textContent = result.violations
-      ? `${t('options_hardcore_blocked')} ${result.violations
-          .map((violation) => t(violation.messageKey))
-          .join(', ')}`
-      : t('options_save_failed', [result.error.message]);
+    statusEl.textContent = saveFailureText(result);
     return;
   }
 

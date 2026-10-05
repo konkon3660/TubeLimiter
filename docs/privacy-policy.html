@@ -168,7 +168,10 @@
   </p>
   <p>
     광고 SDK, 분석 SDK, 크래시 리포팅 SDK를 일절 포함하지 않습니다.
-    앱과 확장 프로그램이 통신하는 외부 서버는 Supabase 하나뿐입니다.
+    앱과 확장 프로그램이 데이터를 보내는 외부 서버는 Supabase 하나뿐입니다.
+    예외로, 확장 프로그램 설정 화면은 화이트리스트에 등록된 영상의 제목과 썸네일을 보여주려고
+    YouTube(<code>youtube.com/oembed</code>, <code>i.ytimg.com</code>)에 해당 영상 ID로 요청합니다.
+    받은 제목과 썸네일은 화면에만 표시하고 저장하거나 전송하지 않습니다.
   </p>
 </div>
 
@@ -448,7 +451,10 @@
   </p>
   <p>
     There is no advertising SDK, no analytics SDK, and no crash-reporting SDK in either client.
-    Supabase is the only external server either client talks to.
+    Supabase is the only external server either client sends data to.
+    One exception: the extension's settings screen asks YouTube (<code>youtube.com/oembed</code>,
+    <code>i.ytimg.com</code>) for the title and thumbnail of each whitelisted video, using its
+    video ID. The title and thumbnail are only displayed; they are not stored or transmitted.
   </p>
 </div>
 

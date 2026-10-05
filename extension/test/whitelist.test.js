@@ -13,7 +13,8 @@ import {
   WHITELIST_ERROR,
   normalizeWhitelistEntry,
   parseWhitelistEntry,
-  whitelistEntryError
+  whitelistEntryError,
+  whitelistVideoId
 } from '../src/lib/whitelist.js';
 import { isWhitelistedUrl } from '../src/lib/blockDecision.js';
 
@@ -110,6 +111,70 @@ test('스킴과 www는 저장 전에 정규화된다', () => {
   assert.equal(normalizeWhitelistEntry('https://youtube.com/@lecture'), 'youtube.com/@lecture');
   assert.equal(normalizeWhitelistEntry('HTTPS://Music.YouTube.com'), 'music.youtube.com');
   assert.equal(normalizeWhitelistEntry('/'), null);
+});
+
+test('영상 주소를 붙여넣으면 영상 ID만 남겨 저장한다', () => {
+  for (const raw of [
+    'https://www.youtube.com/watch?v=8I_jgC6eUzg&list=RD8I_jgC6eUzg&start_radio=1',
+    'youtube.com/watch?v=8I_jgC6eUzg&t=10',
+    'https://m.youtube.com/watch?v=8I_jgC6eUzg',
+    'https://music.youtube.com/watch?v=8I_jgC6eUzg&list=RDAMVM8I_jgC6eUzg',
+    'https://youtu.be/8I_jgC6eUzg?si=abc',
+    'watch?v=8I_jgC6eUzg&list=PL1234'
+  ]) {
+    assert.equal(normalizeWhitelistEntry(raw), '8I_jgC6eUzg', raw);
+  }
+  // Shorts는 ID 토큰이 `/shorts/ID`를 못 여니(토큰은 ?v=와 경로 첫 조각만 본다) 경로 그대로 둔다.
+  assert.equal(
+    normalizeWhitelistEntry('https://www.youtube.com/shorts/8I_jgC6eUzg'),
+    'www.youtube.com/shorts/8I_jgC6eUzg'
+  );
+  // 영상 ID 모양이 아니거나 유튜브 주소가 아니면 손대지 않는다.
+  assert.equal(normalizeWhitelistEntry('youtube.com/watch?v=short'), 'youtube.com/watch?v=short');
+  assert.equal(
+    normalizeWhitelistEntry('example.com/watch?v=8I_jgC6eUzg'),
+    'example.com/watch?v=8I_jgC6eUzg'
+  );
+});
+
+test('이미 저장된 영상 주소는 목록·재생 위치 파라미터가 바뀌어도 그 영상만 연다', () => {
+  // 유튜브는 같은 영상의 주소에 &list= &index= &pp=를 붙였다 뗐다 한다. 붙여넣은 주소 그대로
+  // 접두사 비교하면 start_radio=1이 index=1로 바뀌는 순간 차단됐다.
+  const entry = 'youtube.com/watch?v=8I_jgC6eUzg&list=RD8I_jgC6eUzg&start_radio=1';
+  for (const url of [
+    'https://www.youtube.com/watch?v=8I_jgC6eUzg&list=RD8I_jgC6eUzg&start_radio=1',
+    'https://www.youtube.com/watch?v=8I_jgC6eUzg&list=RD8I_jgC6eUzg&index=1',
+    'https://www.youtube.com/watch?v=8I_jgC6eUzg',
+    'https://www.youtube.com/watch?list=RD8I_jgC6eUzg&v=8I_jgC6eUzg'
+  ]) {
+    assert.equal(isWhitelistedUrl(url, [entry]), true, url);
+  }
+  // 믹스의 다음 곡까지 열리면 안 된다 - 열리는 건 그 영상 하나다.
+  assert.equal(
+    isWhitelistedUrl('https://www.youtube.com/watch?v=OTHERvid123&list=RD8I_jgC6eUzg&index=2', [
+      entry
+    ]),
+    false
+  );
+  // youtu.be는 www.youtube.com/watch?v=로 넘겨주는 단축 주소라 탭 주소에 그 호스트가 안 남는다.
+  assert.equal(isWhitelistedUrl(WATCH_URL, ['youtu.be/dQw4w9WgXcQ']), true);
+  // 호스트를 적은 항목은 그 호스트에서만 연다.
+  assert.equal(isWhitelistedUrl(MUSIC_URL, ['music.youtube.com/watch?v=abcdefghijk']), true);
+  assert.equal(
+    isWhitelistedUrl('https://www.youtube.com/watch?v=abcdefghijk', [
+      'music.youtube.com/watch?v=abcdefghijk'
+    ]),
+    false
+  );
+});
+
+test('whitelistVideoId는 영상 한 편을 가리키는 항목에서만 ID를 꺼낸다', () => {
+  assert.equal(whitelistVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(whitelistVideoId('youtube.com/watch?v=dQw4w9WgXcQ&list=PL1'), 'dQw4w9WgXcQ');
+  assert.equal(whitelistVideoId('www.youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  for (const raw of ['@lecture', 'youtube.com/@lecture', 'music.youtube.com', '/', 'abc123']) {
+    assert.equal(whitelistVideoId(raw), '', raw);
+  }
 });
 
 test('해석 못 하는 항목은 판정에서 조용히 무시된다', () => {

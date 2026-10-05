@@ -97,6 +97,9 @@
   "status_counting": {
     "message": "소모 중"
   },
+  "status_whitelisted": {
+    "message": "화이트리스트 · 안 깎임"
+  },
   "status_off": {
     "message": "비활성"
   },
@@ -363,7 +366,7 @@
     "message": "등록된 화이트리스트가 없습니다."
   },
   "options_whitelist_placeholder": {
-    "message": "URL 또는 채널 일부 문자열"
+    "message": "영상 주소, @채널 또는 영상 ID"
   },
   "options_section_schedule": {
     "message": "🕒 예약 차단"
@@ -815,7 +818,16 @@
     "message": "이 항목은 무시됩니다:"
   },
   "options_whitelist_hint": {
-    "message": "채널(@핸들), 영상 ID, 또는 \"youtube.com/경로\" 형태로 적습니다. 유튜브 전체를 여는 값은 등록되지 않습니다."
+    "message": "영상 주소(또는 영상 ID), 채널(@핸들), \"youtube.com/경로\" 형태로 적습니다. 영상 주소를 붙여넣으면 영상 ID만 남겨 저장합니다. 유튜브 전체를 여는 값은 등록되지 않습니다. 추가·수정·삭제는 아래 \"저장\" 버튼 없이 바로 저장됩니다."
+  },
+  "options_whitelist_title_loading": {
+    "message": "제목 불러오는 중…"
+  },
+  "options_whitelist_title_unavailable": {
+    "message": "제목을 불러오지 못했어요"
+  },
+  "options_whitelist_video_missing": {
+    "message": "찾을 수 없는 영상이에요 (삭제·비공개 영상이거나 영상 ID가 아닙니다)"
   },
   "options_hardcore_blocked": {
     "message": "하드코어 모드에서는 차단을 약하게 만드는 변경을 저장할 수 없습니다:"

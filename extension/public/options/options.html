@@ -169,6 +169,56 @@
       .whitelist-item button[data-remove]:hover {
         background: rgba(239, 68, 68, 0.18);
       }
+      /* 영상 항목: 썸네일 + (제목 / 채널 / 저장값) */
+      .whitelist-video {
+        align-items: flex-start;
+      }
+      .whitelist-thumb {
+        flex: none;
+        width: 120px;
+        aspect-ratio: 16 / 9;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--border-color);
+      }
+      .whitelist-thumb img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .whitelist-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .whitelist-title {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-weight: 600;
+        color: var(--dark-gray);
+        text-decoration: none;
+      }
+      .whitelist-title:hover {
+        text-decoration: underline;
+      }
+      .whitelist-channel {
+        font-size: 0.85em;
+        color: var(--gray);
+      }
+      .whitelist-channel:empty {
+        display: none;
+      }
+      .whitelist-meta input {
+        flex: none;
+        padding: 5px 8px;
+        font-size: 0.85em;
+        color: var(--gray);
+      }
       #whitelistList:empty::after {
         content: attr(data-empty);
         display: block;
@@ -470,6 +520,9 @@
         }
         .day-limit-row {
           grid-template-columns: 60px 1fr;
+        }
+        .whitelist-thumb {
+          width: 88px;
         }
       }
     </style>

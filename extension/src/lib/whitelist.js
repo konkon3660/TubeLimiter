@@ -31,6 +31,15 @@
 //
 // 대소문자: 호스트만 소문자로 접고 경로·토큰은 있는 그대로 비교한다. 영상 ID는 대소문자가
 // 다르면 다른 영상이라, 여기서 접으면 엉뚱한 영상이 통과할 수 있다.
+//
+// ## 영상 주소는 영상 ID로 다룬다
+//
+// 사용자는 주소창의 영상 주소를 통째로 붙여넣는다 (`watch?v=ID&list=RD…&start_radio=1`). 그런데
+// 유튜브는 같은 영상을 보는 중에도 `&list=`·`&index=`·`&pp=`를 붙였다 뗐다 해서, 붙여넣은
+// 쿼리 그대로 접두사 비교하면 `start_radio=1`이 `index=1`로 바뀌는 순간 차단됐다. 그래서
+//   - 저장할 때: 영상 주소면 영상 ID만 남긴다 (normalizeWhitelistEntry).
+//   - 판정할 때: 이미 주소 그대로 저장된 옛 항목도 `?v=` 영상 ID로 맞춘다 (whitelistEntryMatches).
+// 열리는 범위는 그대로 "그 영상 하나"다 — 같은 믹스의 다음 곡은 영상 ID가 달라서 열리지 않는다.
 
 /** 이보다 짧은 값은 오타이거나 너무 넓다 (채널 핸들 최소 길이가 `@`+3자다). */
 export const MIN_WHITELIST_ENTRY_LENGTH = 4;
@@ -70,6 +79,15 @@ const BROAD_FIRST_SEGMENTS = Object.freeze([
   'results',
   'playlist'
 ]);
+
+/** 유튜브 영상 ID: 영숫자·`-`·`_` 11자. */
+const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+
+/** `/watch?v=ID`를 영상 주소로 읽어주는 호스트(www 뗀 값). 호스트 없이 적은 경로도 읽는다. */
+const WATCH_HOSTS = Object.freeze(['youtube.com', 'm.youtube.com', 'music.youtube.com']);
+
+/** 경로 첫 조각이 곧 영상 ID인 단축 주소 호스트. 열면 www.youtube.com/watch?v=로 넘어간다. */
+const SHORT_LINK_HOST = 'youtu.be';
 
 /** 스킴(https://)만 떼어낸다. 화이트리스트는 http/https를 구분하지 않는다. */
 function stripScheme(value) {
@@ -173,13 +191,48 @@ export function whitelistEntryError(raw) {
 }
 
 /**
- * 저장할 값으로 다듬는다(스킴 제거, 호스트 소문자화). 무효면 null.
+ * 해석이 끝난 항목이 영상 한 편을 가리키면 그 영상 ID, 아니면 ''.
+ * `includeShorts`가 거짓이면 `/shorts/ID`는 영상으로 치지 않는다 — ID 토큰은 `?v=`와 경로 첫
+ * 조각만 보므로, Shorts 주소를 ID로 바꿔 저장하면 정작 그 Shorts 페이지가 안 열린다.
+ */
+function videoIdOfEntry(entry, { includeShorts }) {
+  if (entry.kind === 'token') return VIDEO_ID_PATTERN.test(entry.token) ? entry.token : '';
+  if (entry.kind !== 'path') return '';
+
+  const host = stripWww(entry.host);
+  const [pathOnly, query] = splitQuery(entry.path);
+  const segments = pathOnly.split('/').filter(Boolean);
+  const idOrEmpty = (value) => (VIDEO_ID_PATTERN.test(value || '') ? value : '');
+
+  if (host === SHORT_LINK_HOST) return segments.length === 1 ? idOrEmpty(segments[0]) : '';
+  if (host && !WATCH_HOSTS.includes(host)) return '';
+  if (segments.length === 1 && segments[0] === 'watch') {
+    return idOrEmpty(new URLSearchParams(query).get('v'));
+  }
+  if (includeShorts && segments.length === 2 && segments[0] === 'shorts') {
+    return idOrEmpty(segments[1]);
+  }
+  return '';
+}
+
+/**
+ * 항목이 영상 한 편(일반 영상·Shorts)을 가리키면 그 영상 ID, 아니면 ''. 무효 항목도 ''.
+ * 옵션 화면이 썸네일과 제목을 붙일 때 쓴다.
+ */
+export function whitelistVideoId(raw) {
+  const parsed = parseWhitelistEntry(raw);
+  return parsed.ok ? videoIdOfEntry(parsed.entry, { includeShorts: true }) : '';
+}
+
+/**
+ * 저장할 값으로 다듬는다(스킴 제거, 호스트 소문자화, 영상 주소는 영상 ID만). 무효면 null.
  * 저장 값을 통일해두면 "https://youtube.com/@a"와 "youtube.com/@a"가 중복으로 쌓이지 않고,
  * 하드코어 잠금의 "화이트리스트는 부분집합이어야 한다" 비교도 흔들리지 않는다.
  */
 export function normalizeWhitelistEntry(raw) {
   const parsed = parseWhitelistEntry(raw);
-  return parsed.ok ? parsed.entry.value : null;
+  if (!parsed.ok) return null;
+  return videoIdOfEntry(parsed.entry, { includeShorts: false }) || parsed.entry.value;
 }
 
 /** 판정 대상 URL을 호스트/경로/영상 ID로 쪼갠다. 읽을 수 없는 값이면 null. */
@@ -225,6 +278,15 @@ export function whitelistEntryMatches(entry, target) {
   if (entry.kind === 'token') {
     // 채널 핸들(경로 첫 조각) 또는 영상 ID(?v=). 둘 다 "정확히 그것"만 연다.
     return target.firstSegment === entry.token.toLowerCase() || target.videoId === entry.token;
+  }
+
+  // 영상 주소를 통째로 저장한 옛 항목. 쿼리 접두사가 아니라 영상 ID로 맞춘다 (파일 머리 주석).
+  const videoId = videoIdOfEntry(entry, { includeShorts: false });
+  if (videoId) {
+    // youtu.be는 탭 주소에 남지 않는 호스트라 호스트 검사를 건너뛴다.
+    const host = stripWww(entry.host);
+    if (host && host !== SHORT_LINK_HOST && !hostMatches(host, target)) return false;
+    return target.videoId === videoId;
   }
 
   if (entry.host && !hostMatches(entry.host, target)) return false;

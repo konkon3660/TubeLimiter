@@ -188,8 +188,11 @@ async function renderLocal() {
   // (usage_history가 1분 알람에서만 기록되는 걸 팝업이 열려있는 동안엔 우회하기 위함).
   // storage를 읽기 전에 먼저 호출해야 방금 플러시된 최신 값을 바로 보여줄 수 있다.
   let isTracking = false;
+  let isWhitelisted = false;
   try {
-    ({ isTracking } = await chrome.runtime.sendMessage({ action: 'getTrackingStatus' }));
+    ({ isTracking, isWhitelisted = false } = await chrome.runtime.sendMessage({
+      action: 'getTrackingStatus'
+    }));
   } catch (e) {
     console.error('[TubeLimiter] getTrackingStatus 실패:', e);
   }
@@ -377,10 +380,12 @@ async function renderLocal() {
     }
   }
 
+  // 화이트리스트 영상은 보고 있어도 안 깎인다. "대기 중"으로 두면 재생 중인데 왜 멈춰 있는지
+  // 알 수 없으므로 이유를 그대로 적는다.
   setBadge(
     document.getElementById('consumingStatus'),
     isTracking ? 'status-active' : 'status-inactive',
-    isTracking ? t('status_counting') : t('status_idle')
+    t(isTracking ? 'status_counting' : isWhitelisted ? 'status_whitelisted' : 'status_idle')
   );
 
   // 동기화가 며칠째 실패해도 지금까지는 화면에 아무 흔적이 없었다(백그라운드가 조용히 return한다).

@@ -96,6 +96,9 @@ extension/
 | token | `@lecture`, `dQw4w9WgXcQ` | 경로 첫 조각이 같거나 `?v=` 영상 ID가 같음 |
 
 - 유튜브 본체 호스트(`youtube.com`·`m.youtube.com`·`youtu.be`·`youtube-nocookie.com`)와 `/`·`/watch`·`/shorts`·`/feed` 같은 전면 통과 값, 4자 미만 값은 저장이 거부된다(`whitelistEntryError`).
+- **영상 주소는 영상 ID로 다룬다.** `watch?v=ID&list=…`·`youtu.be/ID`를 붙여넣으면 영상 ID만 저장되고(`normalizeWhitelistEntry`), 주소 그대로 저장된 옛 항목도 쿼리 접두사가 아니라 `?v=` 영상 ID로 매칭된다. 유튜브가 같은 영상 주소에 `&list=`·`&index=`를 붙였다 떼서 접두사 비교로는 금방 어긋났기 때문이다. `/shorts/ID`는 ID 토큰이 못 여는 경로라 그대로 둔다. 옵션 화면은 영상 항목에 썸네일(`i.ytimg.com`)과 제목(YouTube oEmbed)을 붙인다 — 화면 표시용이고 저장하지 않는다.
+- **화이트리스트 영상은 차단도 안 되고 한도도 안 깎는다**(`trackUsageInner`가 그 구간을 건너뛴다). 팝업의 "지금 소모 중"은 "화이트리스트 · 안 깎임"으로 표시된다. 예전엔 차단만 면제하고 시간은 깎아서, 한도를 넘긴 뒤에야 집계 게이트 때문에 우연히 안 깎였다.
+- **추가·수정·삭제는 즉시 저장된다**(옵션 화면 `updateWhitelist`, 하드코어 관문은 그대로). 예전엔 맨 아래 "저장" 버튼을 눌러야 했는데, 추가만 하고 넘어가면 서버·백그라운드는 항목을 모른 채 차단했다.
 - **검증은 판정 시에도 다시 돈다.** 검증이 없던 시절의 값이나 다른 기기에서 동기화돼 들어온 값이 이미 `settings.whitelist`에 있을 수 있어서, 저장 쪽만 막으면 그 값들이 계속 산다. 해석 못 하는 항목은 판정(`lib/blockDecision.js`의 `isWhitelistedUrl`이 같은 `parseWhitelistEntry`를 다시 태운다)에서 무시되고, 옵션 화면이 그 항목과 사유를 표시한다.
 - `music.youtube.com`은 일부러 허용한다 — 뮤직 재생 URL도 `/watch`라 기본값으로는 영상 한도를 깎기 때문이다([../documents/FEATURES.md](../documents/FEATURES.md)의 "측정의 정의").
 - 대소문자는 호스트만 접는다. 영상 ID는 대소문자가 다르면 다른 영상이다.

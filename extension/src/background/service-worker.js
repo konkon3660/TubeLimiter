@@ -133,6 +133,11 @@ async function loadSettingsCache() {
   if (local.settingsCache) settingsCache = { ...settingsCache, ...local.settingsCache };
 }
 
+// 서비스워커를 깨운 이벤트(탭 갱신, 창 포커스)의 리스너는 아래 초기화와 동시에 돈다. 판정이
+// 로드 전 기본값(화이트리스트 [])을 보면 화이트리스트 영상에 차단을 보내버리므로, 판정은 이
+// 로드를 기다린다 (checkUsageAndBlock 첫 줄).
+const settingsCacheReady = loadSettingsCache();
+
 // --- 진단 기록 ---
 //
 // MV3 서비스워커는 유휴 상태면 죽고 그때 콘솔도 같이 날아간다. console.error만 남기던 실패는
@@ -538,6 +543,17 @@ async function trackUsageInner({ assumeFocused = false, focusedOverride = null }
 
   if (!(activeTabId && isTrackableYoutubeUrl(tabUrl) && startTime)) {
     trackingStartTime = null;
+    return;
+  }
+
+  // 화이트리스트 영상은 한도를 깎지 않는다 — 화이트리스트는 "이건 한도와 따로 본다"는 예외다
+  // (FEATURES.md "측정의 정의"의 music.youtube.com을 화이트리스트로 빼는 용도). 예전엔 차단만
+  // 면제하고 시간은 깎아서, 한도 안에선 화이트리스트 영상이 한도를 갉아먹다가 한도를 넘긴
+  // 뒤에야 집계 게이트(trackingBlocked) 때문에 우연히 안 깎였다. 구간 시작만 지금으로 옮겨서
+  // 다른 영상으로 넘어가면 그 시점부터 집계된다.
+  await settingsCacheReady;
+  if (isWhitelistedUrl(tabUrl, settingsCache.whitelist || [])) {
+    trackingStartTime = Date.now();
     return;
   }
 
@@ -1112,6 +1128,7 @@ async function checkAlarms(currentUsage, limitMs) {
 // --- 차단 판정 ---
 
 async function checkUsageAndBlock() {
+  await settingsCacheReady;
   const storedState = await getStorage([
     'isManuallyBlocked',
     'focusModeActive',
@@ -1282,10 +1299,20 @@ async function sendBlockMessage(tabId, shouldBlock, reason) {
 // 뜻이므로, 여기선 포커스 여부를 별도로 조회하지 않는다. isChromeWindowFocused()로 포커스를
 // 조회하면 하필 팝업이 OS 포커스를 가져간 상태라 "포커스 없음"으로 오판해 항상 대기중으로 나왔었다.
 // 실제 사용시간 집계(trackUsage)는 이거와 무관하게 자체적으로 포커스를 확인해 방치를 걸러낸다.
+/** 활성 시청 탭이 화이트리스트 영상인지. 이 탭 시간은 집계하지 않는다(trackUsageInner). */
+function isActiveTabWhitelisted() {
+  return (
+    !!activeTabId &&
+    isTrackableYoutubeUrl(activeTabUrl) &&
+    isWhitelistedUrl(activeTabUrl, settingsCache.whitelist || [])
+  );
+}
+
 function isCurrentlyTracking() {
   return !!(
     activeTabId &&
     isTrackableYoutubeUrl(activeTabUrl) &&
+    !isActiveTabWhitelisted() &&
     trackingStartTime &&
     isVideoPlaying &&
     // 표시용 isYoutubeBlocked가 아니라 실제 집계 게이트를 본다 - 수동 차단 위에서 긴급 시청을
@@ -1340,7 +1367,15 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
-  if (tabId !== activeTabId || !changeInfo.url) return;
+  if (!changeInfo.url) return;
+  if (tabId !== activeTabId) {
+    // 집계 대상 탭이 아니어도(백그라운드 탭, 또는 서비스워커가 막 깨어나 activeTabId를 아직
+    // 모르는 상태) 차단 판정은 지금 다시 한다. 예전엔 여기서 그냥 빠져서, 깨어난 직후 새로 연
+    // 영상은 다음 1분 알람이나 팝업을 열 때 생기는 창 포커스 이벤트까지 판정 없이 재생됐다 —
+    // 그래서 "팝업을 열면 꺼진다"처럼 보였다. 집계 상태는 trackUsage가 알아서 복구한다.
+    if (changeInfo.url.includes('youtube.com')) await checkUsageAndBlock();
+    return;
+  }
   await trackUsage();
   activeTabUrl = changeInfo.url;
   if (isTrackableYoutubeUrl(activeTabUrl)) {
@@ -1581,7 +1616,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
       // 그 사이엔 값이 그대로다. 팝업이 살아있는 동안은 어차피 이 메시지가 1초마다 오니,
       // 여기서도 매번 트래킹을 플러시해서 팝업 켜놓은 동안은 초 단위로 갱신되게 한다.
       await trackUsage({ assumeFocused: true });
-      sendResponse({ isTracking: isCurrentlyTracking() });
+      sendResponse({ isTracking: isCurrentlyTracking(), isWhitelisted: isActiveTabWhitelisted() });
     })();
     return true;
   }
@@ -1621,7 +1656,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 (async () => {
-  await loadSettingsCache();
+  await settingsCacheReady;
   const stored = await getStorage([
     'isYoutubeBlocked',
     'shortsLimitBlocked',

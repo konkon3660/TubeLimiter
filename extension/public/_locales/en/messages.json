@@ -89,6 +89,9 @@
   "status_counting": {
     "message": "Counting"
   },
+  "status_whitelisted": {
+    "message": "Allowlisted · not counted"
+  },
   "status_off": {
     "message": "Off"
   },
@@ -339,7 +342,7 @@
     "message": "Nothing on the allowlist yet."
   },
   "options_whitelist_placeholder": {
-    "message": "Part of a URL or channel name"
+    "message": "Video URL, @channel, or video ID"
   },
   "options_section_schedule": {
     "message": "🕒 Scheduled blocks"
@@ -755,7 +758,16 @@
     "message": "This entry is ignored:"
   },
   "options_whitelist_hint": {
-    "message": "Add a channel (@handle), a video ID, or a \"youtube.com/path\". Values that would open all of YouTube are rejected."
+    "message": "Add a video URL (or video ID), a channel (@handle), or a \"youtube.com/path\". Pasted video URLs are saved as just the video ID. Values that would open all of YouTube are rejected. Adding, editing, or deleting an entry saves right away, without the Save button."
+  },
+  "options_whitelist_title_loading": {
+    "message": "Loading title…"
+  },
+  "options_whitelist_title_unavailable": {
+    "message": "Couldn't load the title"
+  },
+  "options_whitelist_video_missing": {
+    "message": "Video not found (deleted, private, or not a video ID)"
   },
   "options_hardcore_blocked": {
     "message": "Hardcore mode will not save changes that weaken blocking:"
