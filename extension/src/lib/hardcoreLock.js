@@ -49,6 +49,15 @@ function minutesValue(minutes) {
 }
 
 /**
+ * 요일별 한 칸. computeLimitForDate와 같은 규칙: -1(과 숫자가 아닌 값)만 무제한이고 0은 "그날 전부
+ * 차단"이다. limitValue로 재면 0이 가장 느슨한 값이 되어 0분 → 120분이 통과했다.
+ */
+function byDayValue(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : Infinity;
+}
+
+/**
  * 한 요일(일=0)에 최대로 볼 수 있는 분. 주간 모드는 하루에 주간 한도를 다 쓸 수 있어서 그 값이다.
  * 안드로이드 effectiveLimitValue와 같은 규칙.
  */
@@ -56,10 +65,10 @@ function dayCapacity(settings, day) {
   switch (settings.daily_limit_reset_frequency) {
     case 'weekly':
       return minutesValue(settings.weekly_limit_ms / 60000);
-    case 'by_day':
-      return minutesValue(
-        byDayMap(settings.daily_limit_by_day)[day] ?? settings.daily_limit_ms / 60000
-      );
+    case 'by_day': {
+      const minutes = byDayMap(settings.daily_limit_by_day)[day];
+      return minutes == null ? minutesValue(settings.daily_limit_ms / 60000) : byDayValue(minutes);
+    }
     default:
       return minutesValue(settings.daily_limit_ms / 60000);
   }
@@ -121,8 +130,11 @@ export function findHardcoreViolations(previous, next) {
   const prevByDay = byDayMap(prev.daily_limit_by_day);
   const nextByDay = byDayMap(draft.daily_limit_by_day);
   for (const day of new Set([...Object.keys(prevByDay), ...Object.keys(nextByDay)])) {
-    const before = limitValue(prevByDay[day] ?? prev.daily_limit_ms);
-    const after = limitValue(nextByDay[day] ?? draft.daily_limit_ms);
+    // 있는 칸은 요일별 규칙(0 = 그날 차단)으로, 지워진 칸은 기본 한도로 잰다.
+    const before =
+      prevByDay[day] == null ? limitValue(prev.daily_limit_ms) : byDayValue(prevByDay[day]);
+    const after =
+      nextByDay[day] == null ? limitValue(draft.daily_limit_ms) : byDayValue(nextByDay[day]);
     if (after > before) {
       add('daily_limit_by_day', HARDCORE_VIOLATION.byDayLimit);
       break;

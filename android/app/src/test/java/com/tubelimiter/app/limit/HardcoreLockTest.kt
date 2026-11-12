@@ -170,6 +170,14 @@ class HardcoreLockTest {
     }
 
     @Test
+    fun `a zero per-day limit blocks the whole day, so raising it is refused`() {
+        // 0은 무제한이 아니라 "그날 전부 차단"이다(computeLimitMillis). 무제한은 UNLIMITED_MINUTES뿐.
+        val previous = locked(byDayMinutes = listOf(30, 30, 30, 30, 30, 30, 0), frequency = LimitFrequency.BY_DAY)
+        val next = previous.copy(limit = previous.limit.copy(byDayMinutes = List(7) { 30 }))
+        assertEquals(listOf(HardcoreViolation.BY_DAY_LIMIT), violations(previous, next))
+    }
+
+    @Test
     fun `raising the emergency allowance is refused, lowering it is not`() {
         val previous = locked(emergencyAllowance = 3)
         assertEquals(

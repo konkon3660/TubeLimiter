@@ -196,3 +196,12 @@ test('주간에서 나가는 건 언제나 막는다 — 주 중간이면 이미
     assert.ok(keysOf(findHardcoreViolations(prev, next)).includes(HARDCORE_VIOLATION.limitMode));
   }
 });
+
+test('요일별 0분은 "그날 차단"이라 올리는 건 막는다', () => {
+  const prev = withChange({
+    daily_limit_reset_frequency: 'by_day',
+    daily_limit_by_day: { 0: 30, 1: 30, 2: 30, 3: 30, 4: 30, 5: 30, 6: 0 }
+  });
+  const next = { ...prev, daily_limit_by_day: { ...prev.daily_limit_by_day, 6: 120 } };
+  assert.deepEqual(keysOf(findHardcoreViolations(prev, next)), [HARDCORE_VIOLATION.byDayLimit]);
+});

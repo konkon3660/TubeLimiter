@@ -62,11 +62,18 @@ private const val MINUTES_PER_DAY = 24 * 60
 private fun limitValue(minutes: Int): Long = if (minutes <= 0) Long.MAX_VALUE else minutes.toLong()
 
 /**
+ * 요일별 한 칸. [computeLimitMillis]와 같은 규칙: [UNLIMITED_MINUTES](음수)만 무제한이고 0은 "그날
+ * 전부 차단"이다. [limitValue]로 재면 0이 가장 느슨한 값이 되어 0분 → 120분이 통과했다.
+ */
+private fun byDayValue(minutes: Int): Long = if (minutes < 0) Long.MAX_VALUE else minutes.toLong()
+
+/**
  * [dayIndex] 하루에 최대로 볼 수 있는 양. 주간 모드는 하루에 주간 한도를 다 쓸 수 있어서 그
  * 값이다. 모드 변경이 한도를 얼마나 풀어주는지는 이것과 [weeklyCapacity]로만 잰다.
  */
 private fun effectiveLimitValue(config: LimitConfig, dayIndex: Int): Long = when (config.frequency) {
-    LimitFrequency.BY_DAY -> limitValue(config.byDayMinutes.getOrNull(dayIndex) ?: config.dailyLimitMinutes)
+    LimitFrequency.BY_DAY ->
+        config.byDayMinutes.getOrNull(dayIndex)?.let(::byDayValue) ?: limitValue(config.dailyLimitMinutes)
     LimitFrequency.DAILY -> limitValue(config.dailyLimitMinutes)
     LimitFrequency.WEEKLY -> limitValue(config.weeklyLimitMinutes)
 }
@@ -117,8 +124,10 @@ fun findHardcoreViolations(previous: Settings, next: Settings): List<HardcoreVio
     // 요일별 한도: 요일 하나라도 커지면 약화. 목록이 7개보다 짧은 옛 값은 그 요일이 기본
     // 한도로 풀린 것으로 보고 기본 한도와 비교한다(확장이 빠진 키를 기본 한도로 채우는 것과 같다).
     val weakerDay = (0 until 7).any { day ->
-        val before = limitValue(previous.limit.byDayMinutes.getOrNull(day) ?: previous.limit.dailyLimitMinutes)
-        val after = limitValue(next.limit.byDayMinutes.getOrNull(day) ?: next.limit.dailyLimitMinutes)
+        val before = previous.limit.byDayMinutes.getOrNull(day)?.let(::byDayValue)
+            ?: limitValue(previous.limit.dailyLimitMinutes)
+        val after = next.limit.byDayMinutes.getOrNull(day)?.let(::byDayValue)
+            ?: limitValue(next.limit.dailyLimitMinutes)
         after > before
     }
     if (weakerDay) violations += HardcoreViolation.BY_DAY_LIMIT
