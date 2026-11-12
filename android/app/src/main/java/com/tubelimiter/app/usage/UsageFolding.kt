@@ -109,3 +109,14 @@ fun isInForeground(transitions: List<UsageTransition>): Boolean =
  */
 fun anyCameToForeground(recentByPackage: Map<String, List<UsageTransition>>): Boolean =
     recentByPackage.values.any { isInForeground(it) }
+
+/**
+ * [anyCameToForeground]의 반대 방향: 화면에 있다고 확인한 뒤로 감시 대상이 내려갔는지.
+ *
+ * 전환이 없는 앱은 확인 시점 그대로라 근거가 못 된다. 전환이 있는 앱이 하나 이상이고 그게 전부
+ * 내려가 있어야 "떠났다"고 본다 — 유튜브에서 유튜브 뮤직으로 넘어간 건 떠난 게 아니다.
+ */
+fun allLeftForeground(recentByPackage: Map<String, List<UsageTransition>>): Boolean {
+    val moved = recentByPackage.values.filter { it.isNotEmpty() }
+    return moved.isNotEmpty() && moved.none { isInForeground(it) }
+}

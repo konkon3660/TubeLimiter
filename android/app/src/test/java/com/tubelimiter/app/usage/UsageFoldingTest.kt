@@ -257,4 +257,16 @@ class UsageFoldingTest {
         assertEquals(isInForeground(day), anyCameToForeground(mapOf(YOUTUBE_PACKAGE to slice)))
         assertTrue(anyCameToForeground(mapOf(YOUTUBE_PACKAGE to slice)))
     }
+
+    @Test
+    fun `leaving is seen only once every moved app is down`() {
+        val wentHome = listOf(UsageTransition(10 * MINUTE, BACKGROUND))
+        val cameUp = listOf(UsageTransition(10 * MINUTE, FOREGROUND))
+        assertTrue(allLeftForeground(mapOf(YOUTUBE_PACKAGE to wentHome, YOUTUBE_KIDS_PACKAGE to emptyList())))
+        // 다른 감시 대상으로 넘어간 건 떠난 게 아니다.
+        assertFalse(allLeftForeground(mapOf(YOUTUBE_PACKAGE to wentHome, YOUTUBE_KIDS_PACKAGE to cameUp)))
+        // 전환이 없으면 확인 시점 그대로(화면에 있음)다.
+        assertFalse(allLeftForeground(mapOf(YOUTUBE_PACKAGE to emptyList())))
+        assertFalse(allLeftForeground(emptyMap()))
+    }
 }
