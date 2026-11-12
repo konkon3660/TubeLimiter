@@ -61,9 +61,7 @@ import com.tubelimiter.app.permission.PermissionChecker
 import com.tubelimiter.app.permission.requiredPermissions
 import com.tubelimiter.app.sync.SyncRepository
 import com.tubelimiter.app.sync.combinedUsedMillis
-import com.tubelimiter.app.sync.emergencyUsesDeltaSinceSync
 import com.tubelimiter.app.sync.otherDeviceEmergencyUses
-import com.tubelimiter.app.sync.usageDeltaSinceSync
 import com.tubelimiter.app.usage.UsageStatsReader
 import com.tubelimiter.app.usage.effectiveDate
 import com.tubelimiter.app.usage.formatDuration
@@ -451,34 +449,8 @@ class UsageMonitorService : Service() {
         lastDailyUsageSyncAt = now
 
         val state = stateStore.state.first()
-        val delta = usageDeltaSinceSync(localUsedMillis, state.dailyUsageSyncDate, state.dailyUsageSyncedMillis, todayKey)
-        val localEmergencyMillis = state.emergencyMillisOn(todayKey)
-        val emergencyDelta = usageDeltaSinceSync(
-            localEmergencyMillis,
-            state.dailyUsageSyncDate,
-            state.dailyUsageEmergencySyncedMillis,
-            todayKey,
-        )
         val localUsesToday = state.emergencyUsesOn(todayKey)
-        val usesDelta = emergencyUsesDeltaSinceSync(
-            localUsesToday,
-            state.dailyUsageSyncDate,
-            state.dailyUsageEmergencyUsesSynced,
-            todayKey,
-        )
-        val total = sync.syncDailyUsage(
-            todayKey,
-            delta,
-            emergencyDeltaMs = emergencyDelta,
-            emergencyUsesDelta = usesDelta,
-        ) ?: return
-        stateStore.recordDailyUsageSync(
-            todayKey,
-            syncedMillis = localUsedMillis,
-            combinedMillis = total.usageMs,
-            emergencySyncedMillis = localEmergencyMillis,
-            emergencyUsesSynced = localUsesToday,
-        )
+        val total = sync.syncCurrentUsage(todayKey, localUsedMillis) ?: return
         refreshEmergencyUsesBucket(settings, today, todayKey, state, localUsesToday, total.emergencyUses)
     }
 
@@ -828,8 +800,9 @@ class UsageMonitorService : Service() {
     }
 
     private fun nudge(message: String) {
+        // 제목은 일부러 비운다. 앱 이름은 알림 머리에 이미 나오고, 한 줄짜리 팝업(전체 화면 영상
+        // 위, 삼성 "간단히" 스타일)에서는 제목에 자리를 먹혀 문구 끝의 남은 분이 잘렸다.
         val notification = NotificationCompat.Builder(this, CHANNEL_NUDGE)
-            .setContentTitle("TubeLimiter")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setSmallIcon(R.drawable.ic_notification)

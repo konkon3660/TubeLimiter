@@ -13,6 +13,8 @@ import com.tubelimiter.app.limit.HardcoreViolation
 import com.tubelimiter.app.limit.isHardcoreChangeAllowed
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -43,6 +45,11 @@ class SyncRepository(
     private val settingsStore: AppSettings,
     private val stateStore: AppState,
 ) {
+
+    private companion object {
+        // 화면의 수동 요청과 서비스의 자동 요청이 같은 기준선을 두 번 전송하지 않게 한다.
+        val usageSyncMutex = Mutex()
+    }
 
     private val postgrest get() = auth.postgrest
 
@@ -239,6 +246,53 @@ class SyncRepository(
             false
         }
     }
+
+    /**
+     * [localUsedMillis] 중 아직 안 보낸 몫을 올리고 최신 합계와 기준선을 저장한다. 서비스의 30초
+     * 동기화와 홈 화면의 "지금 동기화"가 둘 다 이 경로를 탄다 — 기준선 읽기부터 저장까지를 한
+     * 잠금으로 묶어야 겹친 두 요청이 같은 구간을 서버에 두 번 더하지 않는다.
+     */
+    suspend fun syncCurrentUsage(dateKey: String, localUsedMillis: Long): RemoteDailyUsageTotal? =
+        usageSyncMutex.withLock {
+            val userId = activeUserIdOrNull() ?: return@withLock null
+            applyAccountSwitch(userId)
+            val state = stateStore.state.first()
+            // 자정 직전의 화면 요청이 다음 날 서비스 요청보다 늦게 실행돼 기준선을 되돌리지 않는다.
+            if (state.dailyUsageSyncDate != null && dateKey < state.dailyUsageSyncDate) return@withLock null
+            val reportedMillis = if (state.dailyUsageSyncDate == dateKey) {
+                maxOf(localUsedMillis, state.dailyUsageSyncedMillis)
+            } else {
+                localUsedMillis
+            }
+            val localEmergency = state.emergencyMillisOn(dateKey)
+            val localUses = state.emergencyUsesOn(dateKey)
+            val total = syncDailyUsage(
+                dateKey,
+                usageDeltaSinceSync(reportedMillis, state.dailyUsageSyncDate, state.dailyUsageSyncedMillis, dateKey),
+                emergencyDeltaMs = usageDeltaSinceSync(
+                    localEmergency,
+                    state.dailyUsageSyncDate,
+                    state.dailyUsageEmergencySyncedMillis,
+                    dateKey,
+                ),
+                emergencyUsesDelta = emergencyUsesDeltaSinceSync(
+                    localUses,
+                    state.dailyUsageSyncDate,
+                    state.dailyUsageEmergencyUsesSynced,
+                    dateKey,
+                ),
+            ) ?: return@withLock null
+            // 계정이 요청 도중 바뀌면 이전 계정의 합계나 기준선을 저장하지 않는다.
+            if (auth.currentUserIdOrNull() != userId) return@withLock null
+            stateStore.recordDailyUsageSync(
+                dateKey,
+                syncedMillis = reportedMillis,
+                combinedMillis = total.usageMs,
+                emergencySyncedMillis = localEmergency,
+                emergencyUsesSynced = localUses,
+            )
+            total
+        }
 
     /**
      * Reports usage this device hasn't told the server about yet, for one calendar date, and

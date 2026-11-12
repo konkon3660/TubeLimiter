@@ -80,6 +80,7 @@ import com.tubelimiter.app.sync.SettingsSaveResult
 import com.tubelimiter.app.sync.SyncRepository
 import com.tubelimiter.app.sync.combinedUsedMillis
 import com.tubelimiter.app.sync.mergeHistories
+import com.tubelimiter.app.sync.usageSyncStatus
 import com.tubelimiter.app.ui.AuthScreen
 import com.tubelimiter.app.ui.DashboardScreen
 import com.tubelimiter.app.ui.HistorySource
@@ -170,6 +171,7 @@ fun AppRoot() {
     var showAuth by remember { mutableStateOf(false) }
     var authBusy by remember { mutableStateOf(false) }
     var deleteAccountBusy by remember { mutableStateOf(false) }
+    var usageSyncBusy by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<AuthError?>(null) }
     // String resource for the notice under the auth fields, resolved by the screen itself.
     var authNoticeRes by remember { mutableStateOf<Int?>(null) }
@@ -401,6 +403,44 @@ fun AppRoot() {
             when (shownTab) {
                 Tab.HOME -> HomeScreen(
                     usedMillis = effectiveUsedMillis,
+                    usageSync = if (account.signedIn) {
+                        usageSyncStatus(
+                            todayKey,
+                            usedMillis,
+                            state.dailyUsageSyncDate,
+                            state.dailyUsageSyncedMillis,
+                            state.dailyUsageCombinedMillis,
+                            state.lastUsageSyncSuccessAtMillis,
+                        )
+                    } else {
+                        null
+                    },
+                    syncBusy = usageSyncBusy,
+                    onSyncUsage = {
+                        if (!usageSyncBusy) {
+                            usageSyncBusy = true
+                            scope.launch {
+                                try {
+                                    val now = System.currentTimeMillis()
+                                    val local = withContext(Dispatchers.IO) {
+                                        reader.snapshot(
+                                            packages = watchedPackages(settings.watchYouTubeMusic),
+                                            windowStart = startOfEffectiveDayMillis(now),
+                                            windowEnd = now,
+                                        ).usedMillis
+                                    }
+                                    val total = sync.syncCurrentUsage(effectiveDate(now).toString(), local)
+                                    Toast.makeText(
+                                        context,
+                                        if (total != null) R.string.usage_sync_success else R.string.usage_sync_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                } finally {
+                                    usageSyncBusy = false
+                                }
+                            }
+                        }
+                    },
                     limitMillis = limitMillis,
                     blockReason = blockReason,
                     focusEndMillis = state.focusEndMillis,

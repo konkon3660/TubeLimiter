@@ -1,4 +1,20 @@
 {
+  "usage_sync_title": { "message": "Today · by device" },
+  "usage_sync_local": { "message": "This browser:" },
+  "usage_sync_other_devices": { "message": "Other devices:" },
+  "usage_sync_pending": { "message": "Waiting to upload:" },
+  "usage_sync_last": { "message": "Last usage upload and download:" },
+  "usage_sync_unknown": { "message": "Not checked yet" },
+  "usage_sync_note": {
+    "message": "Other devices includes phones and other browsers, as of the last sync."
+  },
+  "usage_sync_now": { "message": "Sync usage now" },
+  "usage_sync_busy": { "message": "Syncing…" },
+  "usage_sync_success": { "message": "Usage uploaded and the latest total received." },
+  "usage_sync_failed": {
+    "message": "Could not sync. Check your connection, sign-in status and diagnostics."
+  },
+  "usage_sync_duration": { "message": "$1m $2s" },
   "appName": {
     "message": "TubeLimiter"
   },
@@ -704,22 +720,22 @@
     "message": "The scheduled block has ended."
   },
   "notify_alarm_interval_one": {
-    "message": "You've been watching YouTube for $1 minute today."
+    "message": "$1m watched"
   },
   "notify_alarm_interval_other": {
-    "message": "You've been watching YouTube for $1 minutes today."
+    "message": "$1m watched"
   },
   "notify_alarm_milestone_one": {
-    "message": "$1 minute of YouTube time left today."
+    "message": "$1m left"
   },
   "notify_alarm_milestone_other": {
-    "message": "$1 minutes of YouTube time left today."
+    "message": "$1m left"
   },
   "notify_alarm_schedule_soon_one": {
-    "message": "A scheduled block starts in $1 minute."
+    "message": "Block in $1m"
   },
   "notify_alarm_schedule_soon_other": {
-    "message": "A scheduled block starts in $1 minutes."
+    "message": "Block in $1m"
   },
   "emergency_error_not_blocked": {
     "message": "Nothing is blocked right now."

@@ -49,6 +49,7 @@ import {
   resolvePlaybackAfterProbe
 } from '../lib/workerLifecycle.js';
 import { recordDiagnosticFailure, recordSyncSuccess } from '../lib/diagnosticsStore.js';
+import { LAST_USAGE_SYNC_SUCCESS_KEY, serializeUsageSync } from '../lib/usageSyncStatus.js';
 import {
   ACCESS_STATE,
   PENDING_REJECTED_KEY,
@@ -762,7 +763,6 @@ async function checkHardcoreDisableCooldown() {
 // 설정 새로고침과 같은 30초 스로틀을 둔다. 창 종료 시엔 다음 기회가 언제일지 몰라 force로 우회한다.
 let lastDailyUsageSyncAt = 0;
 const DAILY_USAGE_SYNC_INTERVAL_MS = 30 * 1000;
-let syncInProgress = false;
 
 // increment_daily_usage는 서버에서 usage_ms를 절대값으로 덮어쓰지 않고 델타만큼 더한다
 // (기기별 몫이 안 사라지게 하려는 설계). 그런데 두 호출이(handleTick의 30초 스로틀 동기화와
@@ -771,22 +771,15 @@ let syncInProgress = false;
 // 로컬 저장소처럼 나중 쓰기가 이전 값을 덮어쓰는 게 아니라 진짜로 두 배로 누적되는 것이라
 // 대시보드(로컬 usage_history 그대로 표시)와 팝업(서버 합산값을 얹어 표시)이 벌어지게 된다.
 // trackUsage/checkDateRollover와 같은 락 패턴으로 겹침 자체를 막는다.
-async function syncUsageToSupabase(force = false) {
-  if (syncInProgress) return;
-  syncInProgress = true;
-  try {
-    await syncUsageToSupabaseInner(force);
-  } finally {
-    syncInProgress = false;
-  }
-}
+const syncUsageToSupabase = serializeUsageSync(syncUsageToSupabaseInner);
 
 async function syncUsageToSupabaseInner(force = false) {
   if (!force && Date.now() - lastDailyUsageSyncAt < DAILY_USAGE_SYNC_INTERVAL_MS) return;
   lastDailyUsageSyncAt = Date.now();
 
   const user = await getActiveUser();
-  if (!user) return;
+  if (!user) return false;
+  await applyAccountSwitchGuard(user.id);
 
   const today = getTodayDate();
   const [{ usage_history }, { usage_history_shorts }, emergencyHistory, synced] = await Promise.all(
@@ -848,13 +841,19 @@ async function syncUsageToSupabaseInner(force = false) {
     // 30초마다 도는 경로라 같은 실패가 하루 2880번 난다 — 링버퍼가 같은 (종류, 코드)를
     // 합산해주므로 한 줄에 횟수만 올라간다(appendDiagnosticEvent 참고).
     await recordFailure(DiagnosticKind.SYNC_USAGE, 'rpc', error);
-    return;
+    return false;
   }
-  await recordSyncSuccess();
-
   const row = Array.isArray(data) ? data[0] : data;
+  if (!Number.isFinite(row?.usage_ms) || row.usage_ms < 0) {
+    await recordDiagnosticFailure(DiagnosticKind.SYNC_USAGE, 'rpc/invalid_response');
+    return false;
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (sessionData?.session?.user?.id !== user.id) return false;
+  await recordSyncSuccess();
   const remoteTodayUses = row?.emergency_uses ?? localEmergencyUses;
   await setStorage({
+    [LAST_USAGE_SYNC_SUCCESS_KEY]: Date.now(),
     dailyUsageSyncDate: today,
     dailyUsageSyncedMillis: localUsage,
     dailyUsageShortsSyncedMillis: localShorts,
@@ -878,6 +877,7 @@ async function syncUsageToSupabaseInner(force = false) {
     localEmergencyUses,
     remoteTodayUses
   );
+  return true;
 }
 
 // 남은 긴급 시청 횟수는 버킷(일/주/월) 단위인데 서버 daily_usage는 날짜별 행이라, weekly/monthly
@@ -1427,6 +1427,15 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // --- 메시지 핸들러 (팝업/옵션에서 오는 액션) ---
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  if (request.action === 'syncUsageNow') {
+    (async () => {
+      await trackUsage({ assumeFocused: true });
+      const success = await syncUsageToSupabase(true);
+      await checkUsageAndBlock();
+      sendResponse({ success: success === true });
+    })().catch(() => sendResponse({ success: false }));
+    return true;
+  }
   if (request.action === 'requestEmergency') {
     (async () => {
       const { last_emergency_granted_at } = await getStorage(['last_emergency_granted_at']);

@@ -11,10 +11,12 @@ import { isScheduleActive } from '../lib/schedule.js';
 import { staleSyncWarning, StaleSyncReason } from '../lib/syncDiagnostics.js';
 import { readDiagnostics } from '../lib/diagnosticsStore.js';
 import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
+import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
 
 // HTML의 고정 문구부터 채우고 시작한다. 아래 렌더가 같은 엘리먼트를 다시 덮어쓰는 곳도 있지만,
 // 그 전에 한 번 채워둬야 네트워크를 기다리는 동안 라벨이 비어 보이지 않는다.
 applyI18n();
+setupUsageSyncPanel(document.getElementById('usageSyncPanel'), () => renderLocal());
 
 const signedOutView = document.getElementById('signedOutView');
 const signedInView = document.getElementById('signedInView');

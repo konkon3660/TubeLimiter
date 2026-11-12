@@ -95,6 +95,7 @@ private val KEY_SCHEDULE_START_NOTIFIED_DATE = stringPreferencesKey("schedule_st
  * 포맷은 [com.tubelimiter.app.diagnostics.encodeDiagnosticEvents] 참고. */
 private val KEY_DIAGNOSTIC_EVENTS = stringPreferencesKey("diagnostic_events")
 private val KEY_LAST_SYNC_SUCCESS_AT = longPreferencesKey("last_sync_success_at")
+private val KEY_LAST_USAGE_SYNC_SUCCESS_AT = longPreferencesKey("last_usage_sync_success_at")
 
 /** 아직 서버에 못 올린 설정 편집분. 포맷은
  * [com.tubelimiter.app.sync.encodePendingSettings] 참고. */
@@ -170,6 +171,7 @@ internal val ACCOUNT_DATA_KEYS: List<Preferences.Key<*>> = listOf(
     // "마지막 성공" 시각도 다음 계정의 24시간 판정에 그대로 끼어든다.
     KEY_DIAGNOSTIC_EVENTS,
     KEY_LAST_SYNC_SUCCESS_AT,
+    KEY_LAST_USAGE_SYNC_SUCCESS_AT,
 
     // 아직 못 올린 오프라인 편집분. 올릴 계정이 바뀌었으니 같이 버린다 — A의 오프라인 편집이
     // B의 계정으로 올라가면 안 된다([com.tubelimiter.app.sync.readPendingFor]가 user_id로 한 번
@@ -268,6 +270,8 @@ data class RuntimeState(
     val diagnosticEvents: List<DiagnosticEvent> = emptyList(),
     /** 마지막으로 서버 왕복이 성공한 시각. 한 번도 없으면 null. */
     val lastSyncSuccessAtMillis: Long? = null,
+    /** 사용시간 RPC의 응답과 기준선 저장까지 성공한 시각. 설정 동기화와 독립이다. */
+    val lastUsageSyncSuccessAtMillis: Long? = null,
     /** 감시 서비스가 마지막으로 살아 있던 시각. 한 번도 안 돌았으면 null. */
     val monitorHeartbeatAtMillis: Long? = null,
     /**
@@ -363,6 +367,7 @@ class AppState(private val context: Context) {
         scheduleStartNotifiedDate = this[KEY_SCHEDULE_START_NOTIFIED_DATE],
         diagnosticEvents = decodeDiagnosticEvents(this[KEY_DIAGNOSTIC_EVENTS]),
         lastSyncSuccessAtMillis = this[KEY_LAST_SYNC_SUCCESS_AT],
+        lastUsageSyncSuccessAtMillis = this[KEY_LAST_USAGE_SYNC_SUCCESS_AT],
         monitorHeartbeatAtMillis = this[KEY_MONITOR_HEARTBEAT_AT],
         // 이 빌드가 모르는 이름은 버린다(예전 버전이 남긴 값이 열거형 파싱에서 앱을 세우면 안 된다).
         // 저장이 Set이라 순서를 잃으므로 열거형 선언 순서로 되돌린다 — 화면 문구가 실행할 때마다
@@ -577,12 +582,14 @@ class AppState(private val context: Context) {
         combinedMillis: Long,
         emergencySyncedMillis: Long = 0L,
         emergencyUsesSynced: Int = 0,
+        atMillis: Long = System.currentTimeMillis(),
     ) = edit { prefs ->
         prefs[KEY_DAILY_USAGE_SYNC_DATE] = dateKey
         prefs[KEY_DAILY_USAGE_SYNCED_MILLIS] = syncedMillis
         prefs[KEY_DAILY_USAGE_COMBINED_MILLIS] = combinedMillis
         prefs[KEY_DAILY_USAGE_EMERGENCY_SYNCED_MILLIS] = emergencySyncedMillis
         prefs[KEY_DAILY_USAGE_EMERGENCY_USES_SYNCED] = emergencyUsesSynced
+        prefs[KEY_LAST_USAGE_SYNC_SUCCESS_AT] = atMillis
     }
 
     /**

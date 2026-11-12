@@ -100,6 +100,7 @@ export const ACCOUNT_DELETE_REMOVED_KEYS = Object.freeze([
   'dailyUsageEmergencySyncedMillis',
   'dailyUsageEmergencyUsesSyncedCount',
   'dailyUsageCombinedMillis',
+  'last_usage_sync_success_at',
   'dailyUsageCombinedShortsMillis',
   // 예전 버전이 쓰기만 하고 아무도 읽지 않던 키. 지금은 쓰지도 않지만(service-worker.js 참고)
   // 이미 저장된 기기가 있으므로 정리 목록에는 남겨둔다.

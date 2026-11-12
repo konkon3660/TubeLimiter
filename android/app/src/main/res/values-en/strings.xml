@@ -295,15 +295,26 @@
     <string name="nudge_emergency_none_left_elsewhere">Another device already used them all — no emergency passes left.</string>
     <string name="nudge_emergency_none_left">No emergency passes left.</string>
     <plurals name="alarm_watching_minutes">
-        <item quantity="one">You\'ve been on YouTube for %1$d minute today.</item>
-        <item quantity="other">You\'ve been on YouTube for %1$d minutes today.</item>
+        <item quantity="one">%1$dm watched</item>
+        <item quantity="other">%1$dm watched</item>
     </plurals>
     <plurals name="alarm_remaining_minutes">
-        <item quantity="one">%1$d minute of watch time left today.</item>
-        <item quantity="other">%1$d minutes of watch time left today.</item>
+        <item quantity="one">%1$dm left</item>
+        <item quantity="other">%1$dm left</item>
     </plurals>
     <plurals name="nudge_schedule_upcoming">
-        <item quantity="one">A scheduled block starts in %1$d minute.</item>
-        <item quantity="other">A scheduled block starts in %1$d minutes.</item>
+        <item quantity="one">Block in %1$dm</item>
+        <item quantity="other">Block in %1$dm</item>
     </plurals>
+    <string name="usage_sync_title">Today · by device</string>
+    <string name="usage_sync_local">This phone: %1$s</string>
+    <string name="usage_sync_other">Other devices: %1$s</string>
+    <string name="usage_sync_pending">Waiting to upload: %1$s</string>
+    <string name="usage_sync_last_success">Last usage upload and download: %1$s</string>
+    <string name="usage_sync_unknown">Not checked yet</string>
+    <string name="usage_sync_note">Other devices includes PCs and other phones, as of the last sync.</string>
+    <string name="usage_sync_now">Sync usage now</string>
+    <string name="usage_sync_busy">Syncing…</string>
+    <string name="usage_sync_success">Usage uploaded and the latest total received.</string>
+    <string name="usage_sync_failed">Could not sync. Check your connection, sign-in status and diagnostics in Settings.</string>
 </resources>

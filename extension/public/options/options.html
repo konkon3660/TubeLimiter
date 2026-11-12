@@ -722,6 +722,18 @@
           <strong id="diagnosticsLastSuccess" data-i18n="common_loading"></strong>
         </div>
         <div id="diagnosticsList" class="diagnostics-list"></div>
+        <div id="usageSyncPanel" style="margin-top: 16px">
+          <h4 data-i18n="usage_sync_title"></h4>
+          <p><span data-i18n="usage_sync_local"></span> <strong data-usage-local>—</strong></p>
+          <p>
+            <span data-i18n="usage_sync_other_devices"></span> <strong data-usage-other>—</strong>
+          </p>
+          <p><span data-i18n="usage_sync_pending"></span> <strong data-usage-pending>—</strong></p>
+          <p><span data-i18n="usage_sync_last"></span> <span data-usage-last>—</span></p>
+          <p class="input-hint" data-i18n="usage_sync_note"></p>
+          <button class="btn-secondary" data-usage-sync-now data-i18n="usage_sync_now"></button>
+          <p class="input-hint" role="status" data-usage-sync-notice></p>
+        </div>
         <div class="diagnostics-actions">
           <button
             type="button"

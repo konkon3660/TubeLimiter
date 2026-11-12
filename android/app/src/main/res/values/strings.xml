@@ -311,14 +311,26 @@
     </plurals>
     <string name="nudge_emergency_none_left_elsewhere">다른 기기에서 이미 다 써서 남은 긴급 시청 횟수가 없습니다.</string>
     <string name="nudge_emergency_none_left">남은 긴급 시청 횟수가 없습니다.</string>
+    <!-- 알림 문구는 짧게. 전체 화면 영상 위 한 줄 팝업에서는 앞 몇 글자만 보인다. -->
     <plurals name="alarm_watching_minutes">
-        <item quantity="other">오늘 유튜브를 %1$d분째 보고 있어요.</item>
+        <item quantity="other">%1$d분 시청</item>
     </plurals>
     <plurals name="alarm_remaining_minutes">
-        <item quantity="other">오늘 남은 시청 시간이 %1$d분입니다.</item>
+        <item quantity="other">%1$d분 남음</item>
     </plurals>
     <!-- 분은 limit/AlarmRules.kt의 SCHEDULE_SOON_LEAD_MINUTES가 넣는다(상수를 고치면 문구도 따라온다). -->
     <plurals name="nudge_schedule_upcoming">
-        <item quantity="other">%1$d분 후 예약된 차단이 시작됩니다.</item>
+        <item quantity="other">%1$d분 후 차단</item>
     </plurals>
+    <string name="usage_sync_title">오늘 사용시간 · 기기별</string>
+    <string name="usage_sync_local">이 휴대폰: %1$s</string>
+    <string name="usage_sync_other">다른 기기: %1$s</string>
+    <string name="usage_sync_pending">전송 대기: %1$s</string>
+    <string name="usage_sync_last_success">최근 사용시간 전송·수신: %1$s</string>
+    <string name="usage_sync_unknown">아직 확인되지 않음</string>
+    <string name="usage_sync_note">다른 기기에는 PC·다른 휴대폰이 포함되며, 마지막 동기화 시점의 기록입니다.</string>
+    <string name="usage_sync_now">지금 사용시간 동기화</string>
+    <string name="usage_sync_busy">동기화 중…</string>
+    <string name="usage_sync_success">사용시간을 전송하고 최신 합계를 받았어요.</string>
+    <string name="usage_sync_failed">동기화하지 못했어요. 연결·로그인 상태와 설정의 진단 기록을 확인해 주세요.</string>
 </resources>

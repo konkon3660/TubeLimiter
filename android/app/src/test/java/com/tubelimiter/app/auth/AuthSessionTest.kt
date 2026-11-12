@@ -20,6 +20,9 @@ import io.github.jan.supabase.auth.user.UserSession
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
 import io.ktor.http.URLProtocol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -39,7 +42,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
@@ -61,15 +66,25 @@ class AuthSessionTest {
         val requests = AtomicInteger()
         val body = AtomicReference<String>()
         val authorization = AtomicReference<String>()
+        val serverUsage = AtomicLong()
+        val failUsage = AtomicBoolean(false)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/rest/v1/rpc/increment_daily_usage") { exchange ->
                 requests.incrementAndGet()
-                body.set(exchange.requestBody.bufferedReader().use { it.readText() })
+                val payload = exchange.requestBody.bufferedReader().use { it.readText() }
+                body.set(payload)
                 authorization.set(exchange.requestHeaders.getFirst("Authorization"))
-                val response = """[{"usage_ms":45000,"shorts_ms":0,"emergency_ms":0,"emergency_uses":0}]"""
+                val delta = Json.parseToJsonElement(payload).jsonObject["p_usage_delta_ms"]!!.jsonPrimitive.content.toLong()
+                val failed = failUsage.get()
+                val usage = if (failed) serverUsage.get() else serverUsage.addAndGet(delta)
+                val response = if (failed) {
+                    """{"message":"offline","code":"503"}"""
+                } else {
+                    """[{"usage_ms":$usage,"shorts_ms":0,"emergency_ms":0,"emergency_uses":0}]"""
+                }
                     .toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
-                exchange.sendResponseHeaders(200, response.size.toLong())
+                exchange.sendResponseHeaders(if (failed) 503 else 200, response.size.toLong())
                 exchange.responseBody.use { it.write(response) }
             }
             start()
@@ -94,6 +109,7 @@ class AuthSessionTest {
 
             // An existing monitor must use the rotated token, never its old storage snapshot.
             assertEquals("rotated", clientOf(monitor).auth.currentSessionOrNull()?.refreshToken)
+
             assertEquals("rotated", clientOf(activity).auth.currentSessionOrNull()?.refreshToken)
             assertEquals("user-1", activity.account.first().userId)
 
@@ -121,12 +137,39 @@ class AuthSessionTest {
             assertEquals("user-1", monitor.currentUserIdOrNull())
             assertEquals("rotated", clientOf(monitor).auth.currentSessionOrNull()?.refreshToken)
 
+            // The UI and service own different repositories. Both must share the full
+            // read/RPC/marker transaction, including when an older reading waits in line.
+            val stateStore = AppState(context)
+            stateStore.recordDailyUsageSync("2026-10-04", 45_000, 45_000, atMillis = 1000)
+            val screenSync = SyncRepository(activity, AppSettings(context), stateStore)
+            listOf(
+                async(Dispatchers.Default) { sync.syncCurrentUsage("2026-10-04", 90_000) },
+                async(Dispatchers.Default) { screenSync.syncCurrentUsage("2026-10-04", 60_000) },
+            ).awaitAll()
+            assertEquals("Overlapping requests must not upload the same interval twice", 90_000L, serverUsage.get())
+            assertEquals(90_000L, stateStore.state.first().dailyUsageSyncedMillis)
+            val lastUsageSuccess = stateStore.state.first().lastUsageSyncSuccessAtMillis
+            assertTrue(lastUsageSuccess != null && lastUsageSuccess > 1000)
+            stateStore.recordSyncSuccess(999_999_999)
+            assertEquals(lastUsageSuccess, stateStore.state.first().lastUsageSyncSuccessAtMillis)
+
+            failUsage.set(true)
+            assertNull(screenSync.syncCurrentUsage("2026-10-04", 100_000))
+            assertEquals(90_000L, stateStore.state.first().dailyUsageSyncedMillis)
+            assertEquals(lastUsageSuccess, stateStore.state.first().lastUsageSyncSuccessAtMillis)
+            failUsage.set(false)
+            assertEquals(100_000L, screenSync.syncCurrentUsage("2026-10-04", 100_000)?.usageMs)
+            val beforeOldDay = requests.get()
+            assertNull(screenSync.syncCurrentUsage("2026-10-03", 50_000))
+            assertEquals("An old queued reading must not rewind the daily marker", beforeOldDay, requests.get())
+            val requestsBeforeSignOut = requests.get()
+
             // Clearing a revoked session or signing out must reach every existing consumer.
             clientOf(reopened).auth.clearSession()
             assertNull(monitor.currentUserIdOrNull())
             assertFalse(activity.account.first().signedIn)
             assertNull(sync.syncDailyUsage("2026-10-04", usageDeltaMs = 1_000))
-            assertEquals("Signed-out clients must not upload usage", 1, requests.get())
+            assertEquals("Signed-out clients must not upload usage", requestsBeforeSignOut, requests.get())
 
             // A fresh sign-in reaches the already-running service without restarting it.
             clientOf(reopened).auth.importSession(session("signed-in-again"), autoRefresh = false)

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.tubelimiter.app.R
 import com.tubelimiter.app.diagnostics.MonitorWarning
 import com.tubelimiter.app.diagnostics.SyncWarning
+import com.tubelimiter.app.diagnostics.formatDiagnosticTime
 import com.tubelimiter.app.gamification.StreakRecord
 import com.tubelimiter.app.gamification.levelProgress
 import com.tubelimiter.app.gamification.levelTier
@@ -63,6 +64,7 @@ import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.isUnlimited
 import com.tubelimiter.app.limit.messageRes
 import com.tubelimiter.app.limit.resolveFocusStopTime
+import com.tubelimiter.app.sync.UsageSyncStatus
 import com.tubelimiter.app.ui.components.HelperText
 import com.tubelimiter.app.ui.components.InlineBanner
 import com.tubelimiter.app.ui.components.ScreenColumn
@@ -119,7 +121,11 @@ fun HomeScreen(
     onManualBlockChange: (Boolean) -> Unit,
     onMonitoringChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    usageSync: UsageSyncStatus? = null,
+    syncBusy: Boolean = false,
+    onSyncUsage: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val active = focusEndMillis != null && nowMillis < focusEndMillis
     val scheduled = !active && focusDelayEndMillis != null && nowMillis < focusDelayEndMillis
     val stopPending = active && focusStopRequestedAtMillis != null
@@ -144,6 +150,31 @@ fun HomeScreen(
             nowMillis = nowMillis,
         )
         if (hardcoreMode) StreakSummaryCard(streak)
+        if (usageSync != null) {
+            SectionCard {
+                Text(stringResource(R.string.usage_sync_title), style = MaterialTheme.typography.titleMedium)
+                HelperText(stringResource(R.string.usage_sync_local, formatDuration(context, usageSync.localMillis)))
+                HelperText(
+                    stringResource(
+                        R.string.usage_sync_other,
+                        usageSync.otherDevicesMillis?.let { formatDuration(context, it) }
+                            ?: stringResource(R.string.usage_sync_unknown),
+                    ),
+                )
+                HelperText(stringResource(R.string.usage_sync_pending, formatDuration(context, usageSync.pendingMillis)))
+                HelperText(
+                    stringResource(
+                        R.string.usage_sync_last_success,
+                        usageSync.lastSuccessAtMillis?.let { formatDiagnosticTime(it) }
+                            ?: stringResource(R.string.usage_sync_unknown),
+                    ),
+                )
+                HelperText(stringResource(R.string.usage_sync_note))
+                OutlinedButton(onClick = onSyncUsage, enabled = !syncBusy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (syncBusy) R.string.usage_sync_busy else R.string.usage_sync_now))
+                }
+            }
+        }
         FocusCard(
             active = active,
             scheduled = scheduled,

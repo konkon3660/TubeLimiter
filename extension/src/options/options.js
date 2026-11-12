@@ -24,6 +24,7 @@ import {
   formatDiagnosticTime
 } from '../lib/syncDiagnostics.js';
 import { clearDiagnostics, readDiagnostics } from '../lib/diagnosticsStore.js';
+import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
 import {
   SIGN_OUT_REMOVED_KEYS,
   ACCOUNT_DELETE_REMOVED_KEYS,
@@ -691,6 +692,7 @@ document.getElementById('saveButton').addEventListener('click', async () => {
 // (무엇을 걸러내는지는 lib/syncDiagnostics.js 맨 위 주석 참고).
 
 const diagnosticsLastSuccessEl = document.getElementById('diagnosticsLastSuccess');
+setupUsageSyncPanel(document.getElementById('usageSyncPanel'));
 const diagnosticsListEl = document.getElementById('diagnosticsList');
 const diagnosticsStatusEl = document.getElementById('diagnosticsStatus');
 

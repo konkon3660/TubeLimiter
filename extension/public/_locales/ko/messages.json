@@ -1,4 +1,20 @@
 {
+  "usage_sync_title": { "message": "오늘 사용시간 · 기기별" },
+  "usage_sync_local": { "message": "이 브라우저:" },
+  "usage_sync_other_devices": { "message": "다른 기기:" },
+  "usage_sync_pending": { "message": "전송 대기:" },
+  "usage_sync_last": { "message": "최근 사용시간 전송·수신:" },
+  "usage_sync_unknown": { "message": "아직 확인되지 않음" },
+  "usage_sync_note": {
+    "message": "다른 기기에는 휴대폰·다른 브라우저가 포함되며, 마지막 동기화 시점의 기록입니다."
+  },
+  "usage_sync_now": { "message": "지금 사용시간 동기화" },
+  "usage_sync_busy": { "message": "동기화 중…" },
+  "usage_sync_success": { "message": "사용시간을 전송하고 최신 합계를 받았어요." },
+  "usage_sync_failed": {
+    "message": "동기화하지 못했어요. 연결·로그인 상태와 진단 기록을 확인해 주세요."
+  },
+  "usage_sync_duration": { "message": "$1분 $2초" },
   "appName": {
     "message": "TubeLimiter",
     "description": "Chrome Web Store name."
@@ -754,27 +770,27 @@
     "message": "예약된 차단 시간이 종료되었습니다."
   },
   "notify_alarm_interval_one": {
-    "message": "오늘 유튜브를 $1분째 시청 중이에요.",
+    "message": "$1분 시청",
     "description": "$1: minutes watched today."
   },
   "notify_alarm_interval_other": {
-    "message": "오늘 유튜브를 $1분째 시청 중이에요.",
+    "message": "$1분 시청",
     "description": "$1: minutes watched today."
   },
   "notify_alarm_milestone_one": {
-    "message": "오늘 남은 유튜브 시청 시간이 $1분입니다.",
+    "message": "$1분 남음",
     "description": "$1: minutes left."
   },
   "notify_alarm_milestone_other": {
-    "message": "오늘 남은 유튜브 시청 시간이 $1분입니다.",
+    "message": "$1분 남음",
     "description": "$1: minutes left."
   },
   "notify_alarm_schedule_soon_one": {
-    "message": "$1분 후 예약된 차단이 시작됩니다.",
+    "message": "$1분 후 차단",
     "description": "$1: minutes until it starts."
   },
   "notify_alarm_schedule_soon_other": {
-    "message": "$1분 후 예약된 차단이 시작됩니다.",
+    "message": "$1분 후 차단",
     "description": "$1: minutes until it starts."
   },
   "emergency_error_not_blocked": {
