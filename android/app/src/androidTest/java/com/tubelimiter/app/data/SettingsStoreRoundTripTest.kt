@@ -86,6 +86,7 @@ class SettingsStoreRoundTripTest {
             limit = LimitConfig(
                 dailyLimitMinutes = 47,
                 byDayMinutes = listOf(10, 20, 30, UNLIMITED_MINUTES, 50, 60, 70),
+                weeklyLimitMinutes = 333,
                 frequency = LimitFrequency.BY_DAY,
             ),
             monitoringEnabled = false,

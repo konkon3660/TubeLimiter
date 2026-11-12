@@ -31,14 +31,14 @@ class LimitHistoryTest {
     @Test
     fun `기록이 있는 날은 지금 설정을 바꿔도 그날 한도로 판정한다`() {
         val history = mapOf(wednesday.toString() to 30 * minute)
-        val resolved = resolveLimitForDate(history, twoHours, wednesday)
+        val resolved = resolveLimitForDate(history, twoHours, wednesday, emptyMap())
         assertEquals(30 * minute, resolved.limitMillis)
         assertFalse(resolved.estimated)
     }
 
     @Test
     fun `기록이 없는 옛 날짜는 현재 설정으로 근사 판정하고 추정으로 표시된다`() {
-        val resolved = resolveLimitForDate(emptyMap(), thirtyMin, wednesday)
+        val resolved = resolveLimitForDate(emptyMap(), thirtyMin, wednesday, emptyMap())
         assertEquals(30 * minute, resolved.limitMillis)
         assertTrue(resolved.estimated)
     }
@@ -54,7 +54,7 @@ class LimitHistoryTest {
         )
         assertEquals(UNLIMITED_LIMIT_SENTINEL, plan.history[wednesday.toString()])
 
-        val resolved = resolveLimitForDate(plan.history, thirtyMin, wednesday)
+        val resolved = resolveLimitForDate(plan.history, thirtyMin, wednesday, emptyMap())
         assertEquals(UNLIMITED_MILLIS, resolved.limitMillis)
         assertFalse(resolved.estimated)
     }
@@ -68,7 +68,7 @@ class LimitHistoryTest {
         )
         val plan = planLimitHistoryUpdate(
             history = emptyMap(),
-            updates = listOf(LimitHistoryEntry(sunday.toString(), computeLimitMillis(byDay, sunday))),
+            updates = listOf(LimitHistoryEntry(sunday.toString(), computeLimitMillis(byDay, sunday, emptyMap()))),
             keepKeys = keepAll,
         )
         assertEquals(UNLIMITED_LIMIT_SENTINEL, plan.history[sunday.toString()])
@@ -82,7 +82,7 @@ class LimitHistoryTest {
             keepKeys = keepAll,
         )
         assertEquals(0L, plan.history[sunday.toString()])
-        assertEquals(0L, resolveLimitForDate(plan.history, thirtyMin, sunday).limitMillis)
+        assertEquals(0L, resolveLimitForDate(plan.history, thirtyMin, sunday, emptyMap()).limitMillis)
     }
 
     @Test
@@ -93,9 +93,9 @@ class LimitHistoryTest {
         )
         // 일요일(dayIndex 0) 기록이 남아 있으면 요일 테이블(10분)이 아니라 기록된 45분으로 판정한다.
         val history = mapOf(sunday.toString() to 45 * minute)
-        assertEquals(45 * minute, resolveLimitForDate(history, byDay, sunday).limitMillis)
+        assertEquals(45 * minute, resolveLimitForDate(history, byDay, sunday, emptyMap()).limitMillis)
         // 기록이 없는 수요일(dayIndex 3)만 요일 테이블로 근사한다.
-        val wednesdayResolved = resolveLimitForDate(history, byDay, wednesday)
+        val wednesdayResolved = resolveLimitForDate(history, byDay, wednesday, emptyMap())
         assertEquals(40 * minute, wednesdayResolved.limitMillis)
         assertTrue(wednesdayResolved.estimated)
     }
@@ -105,11 +105,11 @@ class LimitHistoryTest {
         // decodeLongMap이 값이 숫자가 아닌 항목을 버리므로 여기서는 "기록 없음"으로 보인다.
         // 무제한으로 넘겨버리면 그날이 조용히 "무조건 성공"이 된다.
         val decoded = decodeLongMap("$wednesday=broken;$sunday=${45 * minute}")
-        val resolved = resolveLimitForDate(decoded, thirtyMin, wednesday)
+        val resolved = resolveLimitForDate(decoded, thirtyMin, wednesday, emptyMap())
         assertEquals(30 * minute, resolved.limitMillis)
         assertTrue(resolved.estimated)
         // 같은 문자열의 멀쩡한 항목은 그대로 살아 있어야 한다.
-        assertEquals(45 * minute, resolveLimitForDate(decoded, thirtyMin, sunday).limitMillis)
+        assertEquals(45 * minute, resolveLimitForDate(decoded, thirtyMin, sunday, emptyMap()).limitMillis)
     }
 
     @Test
@@ -225,6 +225,7 @@ class LimitHistoryTest {
             settledDates = settled,
             today = sunday,
             retained = retainedAll,
+            usageByDate = emptyMap(),
         )
         // 히트맵이 읽는 값과 같아야 한다 — 지금 설정(2시간)이 아니라 기록된 30분.
         assertEquals(30 * minute, plan.limitsByDate.getValue(thursday.toString()))
@@ -234,6 +235,7 @@ class LimitHistoryTest {
                 mapOf(thursday.toString() to 30 * minute),
                 twoHours,
                 thursday,
+                emptyMap(),
             ).limitMillis,
         )
     }
@@ -246,6 +248,7 @@ class LimitHistoryTest {
             settledDates = settled,
             today = sunday,
             retained = retainedAll,
+            usageByDate = emptyMap(),
         )
         settled.forEach { date ->
             assertEquals(30 * minute, plan.limitsByDate.getValue(date.toString()))
@@ -263,6 +266,7 @@ class LimitHistoryTest {
             settledDates = settled,
             today = sunday,
             retained = retainedAll,
+            usageByDate = emptyMap(),
         )
         assertEquals(UNLIMITED_MILLIS, plan.limitsByDate.getValue(friday.toString()))
     }
@@ -275,6 +279,7 @@ class LimitHistoryTest {
             settledDates = settled,
             today = sunday,
             retained = retainedAll,
+            usageByDate = emptyMap(),
         )
         val bySettleDate = plan.historyUpdates.associateBy { it.date }
         settled.forEach { date -> assertTrue(bySettleDate.getValue(date.toString()).keepExisting) }
@@ -290,6 +295,7 @@ class LimitHistoryTest {
             today = sunday,
             // 목요일은 이미 usage_history가 버린 날이라 기록할 곳이 없다.
             retained = setOf(friday.toString(), saturday.toString(), sunday.toString()),
+            usageByDate = emptyMap(),
         )
         assertFalse(plan.historyUpdates.any { it.date == thursday.toString() })
         // 판정은 그래도 이뤄져야 한다 — 기록이 없으니 현재 설정 추정치.
@@ -304,6 +310,7 @@ class LimitHistoryTest {
             settledDates = emptyList(),
             today = sunday,
             retained = retainedAll,
+            usageByDate = emptyMap(),
         )
         assertTrue(plan.limitsByDate.isEmpty())
         assertEquals(listOf(sunday.toString()), plan.historyUpdates.map { it.date })

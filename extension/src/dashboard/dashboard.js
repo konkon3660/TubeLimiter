@@ -11,7 +11,7 @@ import {
   isDaySuccess,
   isPerfectDay
 } from '../lib/gamification.js';
-import { computeLimitForDate } from '../lib/limits.js';
+import { limitProgress } from '../lib/limits.js';
 import { resolveLimitForDate } from '../lib/limitHistory.js';
 import { mergeHistories } from '../lib/historyMerge.js';
 import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
@@ -157,7 +157,8 @@ async function renderHeatmap(usageHistory, settings, emergencyHistory = {}, limi
       const { limitMs: limit, estimated: limitEstimated } = resolveLimitForDate(
         limitHistory,
         settings,
-        date
+        date,
+        usageHistory
       );
       // 스트릭과 같은 규칙으로 판정한다: 긴급 시청 시간은 빼고 보되(실패 아님),
       // 긴급 시청을 쓴 날은 완벽한 날이 아니라 한 단계 옅게 표시된다.
@@ -251,7 +252,7 @@ function renderChart(usageHistory, settings, limitHistory = {}) {
     const usedMs = usageHistory[d] || 0;
     if (!isPercent) return Math.round(usedMs / 60000);
     // 히트맵과 같은 기준: 그날 기록된 한도가 있으면 그것으로, 없으면 지금 설정으로 근사한다.
-    const { limitMs } = resolveLimitForDate(limitHistory, settings, d);
+    const { limitMs } = resolveLimitForDate(limitHistory, settings, d, usageHistory);
     // 한도가 무제한(Infinity)인 날은 "한도 대비 사용률"이 정의되지 않으므로 0%로 표시한다.
     if (!Number.isFinite(limitMs) || limitMs <= 0) return 0;
     return Math.round((usedMs / limitMs) * 1000) / 10; // 소수 첫째 자리까지
@@ -439,9 +440,17 @@ async function init() {
     const xp = streak?.xp || 0;
     const { level, xpIntoLevel, xpForNextLevel } = getLevelProgress(xp);
 
-    const todayLimitMs = computeLimitForDate(settingsCache, getTodayDate());
-    const limitLabel = Number.isFinite(todayLimitMs)
-      ? t('dashboard_daily_limit_value', [String(Math.round(todayLimitMs / 60000))])
+    // 주간 모드면 오늘 몫이 아니라 주간 한도 자체를 보여준다(limitProgress 주석).
+    const { limitMs: captionLimitMs, weekly } = limitProgress(
+      settingsCache,
+      getTodayDate(),
+      0,
+      history
+    );
+    const limitLabel = Number.isFinite(captionLimitMs)
+      ? t(weekly ? 'dashboard_weekly_limit_value' : 'dashboard_daily_limit_value', [
+          String(Math.round(captionLimitMs / 60000))
+        ])
       : t('common_unlimited');
     // 단복수는 연속 일수로 가르고, $1에는 위 한도 문구가 들어간다.
     document.getElementById('streakCaption').textContent = t(

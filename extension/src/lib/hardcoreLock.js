@@ -22,6 +22,8 @@
 export const HARDCORE_VIOLATION = Object.freeze({
   dailyLimit: 'options_hardcore_violation_daily_limit',
   byDayLimit: 'options_hardcore_violation_by_day_limit',
+  weeklyLimit: 'options_hardcore_violation_weekly_limit',
+  limitMode: 'options_hardcore_violation_limit_mode',
   shortsLimit: 'options_hardcore_violation_shorts_limit',
   whitelist: 'options_hardcore_violation_whitelist',
   emergencyUses: 'options_hardcore_violation_emergency',
@@ -38,6 +40,39 @@ function limitValue(ms) {
 
 function byDayMap(value) {
   return value && typeof value === 'object' ? value : {};
+}
+
+/** 분 단위 한도. 0 이하·없음은 무제한 — 안드로이드 HardcoreLock.kt의 limitValue와 같은 축. */
+function minutesValue(minutes) {
+  const n = Number(minutes);
+  return Number.isFinite(n) && n > 0 ? n : Infinity;
+}
+
+/**
+ * 한 요일(일=0)에 최대로 볼 수 있는 분. 주간 모드는 하루에 주간 한도를 다 쓸 수 있어서 그 값이다.
+ * 안드로이드 effectiveLimitValue와 같은 규칙.
+ */
+function dayCapacity(settings, day) {
+  switch (settings.daily_limit_reset_frequency) {
+    case 'weekly':
+      return minutesValue(settings.weekly_limit_ms / 60000);
+    case 'by_day':
+      return minutesValue(
+        byDayMap(settings.daily_limit_by_day)[day] ?? settings.daily_limit_ms / 60000
+      );
+    default:
+      return minutesValue(settings.daily_limit_ms / 60000);
+  }
+}
+
+/** 한 주에 최대로 볼 수 있는 분 (안드로이드 weeklyCapacity). */
+function weekCapacity(settings) {
+  if (settings.daily_limit_reset_frequency === 'weekly') {
+    return minutesValue(settings.weekly_limit_ms / 60000);
+  }
+  let total = 0;
+  for (let day = 0; day < 7; day++) total += dayCapacity(settings, day);
+  return total;
 }
 
 function toArray(value) {
@@ -92,6 +127,25 @@ export function findHardcoreViolations(previous, next) {
       add('daily_limit_by_day', HARDCORE_VIOLATION.byDayLimit);
       break;
     }
+  }
+
+  if (limitValue(draft.weekly_limit_ms) > limitValue(prev.weekly_limit_ms)) {
+    add('weekly_limit_ms', HARDCORE_VIOLATION.weeklyLimit);
+  }
+
+  // 한도 모드: 값은 그대로 두고 모드만 넘겨도 실제 한도가 커질 수 있다(일일 15분 + 요일별
+  // 120분에서 요일별로). 주간 모드가 끼면 하루치와 주 총량이 서로 다른 방향으로 움직이므로
+  // (매일 30분 → 주 200분: 총량은 줄지만 하루에 200분을 볼 수 있다) 둘 다 안 늘어야 통과한다.
+  // 주간에서 **나가는** 건 값과 무관하게 막는다: 주 중간이면 이미 쓴 시간이 셈에서 빠져 남은 몫이
+  // 리필된다(주 210분 중 200분을 쓴 수요일에 매일 30분으로 바꾸면 10분이 아니라 수~일 150분).
+  const prevMode = prev.daily_limit_reset_frequency || 'daily';
+  const nextMode = draft.daily_limit_reset_frequency || 'daily';
+  if (prevMode !== nextMode) {
+    let loosens = prevMode === 'weekly' || weekCapacity(draft) > weekCapacity(prev);
+    for (let day = 0; day < 7 && !loosens; day++) {
+      loosens = dayCapacity(draft, day) > dayCapacity(prev, day);
+    }
+    if (loosens) add('daily_limit_reset_frequency', HARDCORE_VIOLATION.limitMode);
   }
 
   if (limitValue(draft.shorts_limit_ms) > limitValue(prev.shorts_limit_ms)) {

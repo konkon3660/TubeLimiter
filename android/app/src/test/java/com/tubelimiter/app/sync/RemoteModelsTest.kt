@@ -141,6 +141,7 @@ class RemoteModelsTest {
                 "daily_limit_ms",
                 "daily_limit_by_day",
                 "daily_limit_reset_frequency",
+                "weekly_limit_ms",
                 "emergency_config",
                 "alarm_interval_minutes",
                 "alarm_milestones_enabled",
@@ -241,6 +242,18 @@ class RemoteModelsTest {
 
         val daily = Settings(limit = LimitConfig(frequency = LimitFrequency.DAILY)).toRemoteJson("u")
         assertEquals("daily", daily["daily_limit_reset_frequency"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `weekly mode and limit round-trip through the wire`() {
+        val local = Settings(limit = LimitConfig(weeklyLimitMinutes = 300, frequency = LimitFrequency.WEEKLY))
+        val payload = local.toRemoteJson("u")
+        assertEquals("weekly", payload["daily_limit_reset_frequency"]?.jsonPrimitive?.content)
+        assertEquals(18_000_000L, payload["weekly_limit_ms"]?.jsonPrimitive?.longOrNull)
+
+        val back = RemoteSettings(resetFrequency = "weekly", weeklyLimitMs = 18_000_000L).toSettings(Settings())
+        assertEquals(LimitFrequency.WEEKLY, back.limit.frequency)
+        assertEquals(300, back.limit.weeklyLimitMinutes)
     }
 
     @Test

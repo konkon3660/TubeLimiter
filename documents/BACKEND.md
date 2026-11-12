@@ -12,7 +12,8 @@
 |---|---|---|
 | `daily_limit_ms` | 기본 일일 한도 | 기본값 30분 |
 | `daily_limit_by_day` | 요일별 한도 오버라이드 (jsonb) | 요일 인덱스 일=0 기준 — 확장/안드로이드 동일하게 맞춰야 함 |
-| `daily_limit_reset_frequency` | 한도 리셋 주기 | |
+| `daily_limit_reset_frequency` | 한도 방식 | `'daily'`(매일 같은 `daily_limit_ms`) · `'by_day'`(요일별) · `'weekly'`(주간 총량 `weekly_limit_ms`) |
+| `weekly_limit_ms` | 주간 모드의 한 주 총량 | 기본값 210분(일일 기본값 7일치), `0` = 한도 없음. 주는 **월요일 새벽 4시** 시작(4시 컷오프 날짜 기준). 그날 한도 = 주간 한도 − **이번 주 앞 날짜들의 사용량**(날짜별로 로컬 기록과 `daily_usage` 행 중 큰 쪽, 오늘은 기존 합산값), 0에서 멈춘다. 이렇게 하루 한도로 접기 때문에 차단·스트릭·히트맵·`limit_history`가 기존 하루 단위 로직을 그대로 탄다 — 한도를 넘긴 뒤 안 본 날은 0 ≤ 0이라 성공. 판정 순수 함수: 확장 `lib/limits.js` `computeLimitForDate`, 안드로이드 `limit/LimitRules.kt` `computeLimitMillis`. 앞 날짜들의 서버 합계는 사용량 동기화(30초) 때 주간 모드에서만 조회해 캐시한다(확장 `weeklyUsageRemote`, 안드로이드 `week_usage_remote`) — 긴급 시청 버킷 캐시처럼 로그아웃에선 남기고 계정 전환·삭제에서 지운다 |
 | `always_block_shorts` | Shorts 항상 차단 | **안드로이드는 지원 불가** (앱 단위 감지라 화면 내용 모름) — 값은 동기화되지만 안드로이드에서 무시됨 |
 | `shorts_limit_ms` | Shorts 전용 일일 한도 | `0` = 미설정 = 한도 없음 (`daily_limit_ms`의 0 컨벤션과 동일). 요일별 오버라이드는 **없다** — 값 하나가 모든 요일에 적용된다. **브라우저 전용**, `always_block_shorts`/`whitelist`와 같은 취급. 판정은 확장 `lib/limits.js`의 `computeShortsLimit`(0·null·음수를 전부 Infinity로 접음 — 음수 한도는 "Shorts 영구 차단"이 되어버린다) |
 | `whitelist` | URL 화이트리스트 (jsonb) | **안드로이드는 지원 불가** (URL 개념 없음, 앱 단위). **값의 형식이 계약이다** — 항목은 호스트 정확일치 / 호스트+경로 접두사 / 채널·영상 토큰 셋 중 하나로만 해석되고(확장 `lib/whitelist.js`의 `parseWhitelistEntry`), 유튜브 본체 호스트나 `/`·`/watch` 같은 전면 통과 값은 저장이 거부된다. **해석 못 하는 항목은 판정에서 무시**한다 — 검증이 없던 시절의 값이나 옛 빌드가 동기화해 넣은 값이 이 컬럼에 이미 들어 있을 수 있어서, 저장 쪽만 막으면 그 값들이 계속 산다. 옛 항목을 지우지 않고 무시만 하는 건 의도적이다(옵션 화면이 무효 항목과 사유를 보여준다). `music.youtube.com`은 일부러 허용 목록에 남겨뒀다 |
@@ -33,6 +34,8 @@
 |---|---|
 | `daily_limit_ms` | 커지는 것. 0/미설정은 무제한이라 가장 느슨한 값으로 접어서 비교 |
 | `daily_limit_by_day` | 요일 하나라도 커지는 것. 요일별 오버라이드를 **지우는 것**도 그 요일이 기본 한도로 풀리는 것이므로 기본 한도와 비교 |
+| `weekly_limit_ms` | 커지는 것(0 = 무제한 포함) |
+| `daily_limit_reset_frequency` | 바꾼 결과 **어느 요일 하루에 볼 수 있는 양**(주간 모드는 주간 한도 전부) 또는 **주 총량**이 커지는 것. 매일 30분 → 주 200분은 총량이 줄어도 하루치가 커져서 거부. **주간에서 다른 방식으로 나가는 건 항상 거부** — 주 중간이면 이미 쓴 시간이 셈에서 빠져 남은 몫이 리필된다 |
 | `shorts_limit_ms` | 커지는 것 |
 | `whitelist` | 항목 **추가**(삭제는 허용 — 차단이 세지는 방향) |
 | `emergency_config` | `dailyUses` 증가, 그리고 리셋 주기를 **짧게** 바꾸는 것(`monthly` < `weekly` < `daily` 순으로 느슨해진다) |

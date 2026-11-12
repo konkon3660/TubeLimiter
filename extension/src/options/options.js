@@ -64,6 +64,7 @@ const DEFAULT_FORM_SETTINGS = Object.freeze({
   daily_limit_ms: 30 * 60000,
   daily_limit_by_day: {},
   daily_limit_reset_frequency: 'daily',
+  weekly_limit_ms: 210 * 60000,
   shorts_limit_ms: 0,
   always_block_shorts: false,
   whitelist: [],
@@ -89,13 +90,17 @@ document.getElementById('signOutButton').addEventListener('click', async () => {
   window.location.reload();
 });
 
-const byDayToggle = document.getElementById('byDayToggle');
+const LIMIT_MODES = ['daily', 'by_day', 'weekly'];
+const limitModeSelect = document.getElementById('limitModeSelect');
 const simpleLimitBlock = document.getElementById('simpleLimitBlock');
 const byDayLimitBlock = document.getElementById('byDayLimitBlock');
-byDayToggle.addEventListener('change', () => {
-  simpleLimitBlock.style.display = byDayToggle.checked ? 'none' : '';
-  byDayLimitBlock.style.display = byDayToggle.checked ? '' : 'none';
-});
+const weeklyLimitBlock = document.getElementById('weeklyLimitBlock');
+function showLimitMode(mode) {
+  simpleLimitBlock.style.display = mode === 'daily' ? '' : 'none';
+  byDayLimitBlock.style.display = mode === 'by_day' ? '' : 'none';
+  weeklyLimitBlock.style.display = mode === 'weekly' ? '' : 'none';
+}
+limitModeSelect.addEventListener('change', () => showLimitMode(limitModeSelect.value));
 
 // 하드코어 모드: 켜져 있으면 한도를 못 건드리게 잠근다.
 // 끄는 것도 즉시 반영되면 충동적으로 껐다 켰다 할 수 있으므로, "해제 예약"만 남겨두고
@@ -111,8 +116,9 @@ let currentSettings = null;
 let hardcorePendingInterval = null;
 
 function applyLimitLockState(locked) {
-  byDayToggle.disabled = locked;
+  limitModeSelect.disabled = locked;
   document.getElementById('dailyLimitInput').disabled = locked;
+  document.getElementById('weeklyLimitInput').disabled = locked;
   // Shorts 한도도 같은 잠금에 걸린다. 여기서 빠뜨리면 하드코어 모드 중에 Shorts 한도만
   // 늘려서 커밋먼트를 우회할 수 있는 구멍이 된다 (전체 한도만 잠그는 건 반쪽짜리 잠금).
   document.getElementById('shortsLimitInput').disabled = locked;
@@ -594,10 +600,15 @@ document.getElementById('addScheduleButton').addEventListener('click', () => {
 });
 
 function fillForm(settings) {
-  const byDay = settings.daily_limit_reset_frequency === 'by_day';
-  byDayToggle.checked = byDay;
-  simpleLimitBlock.style.display = byDay ? 'none' : '';
-  byDayLimitBlock.style.display = byDay ? '' : 'none';
+  const mode = LIMIT_MODES.includes(settings.daily_limit_reset_frequency)
+    ? settings.daily_limit_reset_frequency
+    : 'daily';
+  limitModeSelect.value = mode;
+  showLimitMode(mode);
+
+  // 컬럼이 생기기 전 행이면 undefined로 내려온다 — 0(한도 없음)이 아니라 기본값을 보여준다.
+  document.getElementById('weeklyLimitInput').value =
+    settings.weekly_limit_ms == null ? 210 : settings.weekly_limit_ms / 60000;
 
   document.getElementById('dailyLimitInput').value = settings.daily_limit_ms
     ? settings.daily_limit_ms / 60000
@@ -641,14 +652,15 @@ function fillForm(settings) {
 }
 
 function collectSettings() {
-  const byDay = byDayToggle.checked;
   const dailyLimitByDay = {};
   document.querySelectorAll('.day-limit-row').forEach((row) => {
     dailyLimitByDay[row.dataset.day] = Number(row.querySelector('input').value);
   });
 
   return {
-    daily_limit_reset_frequency: byDay ? 'by_day' : 'daily',
+    daily_limit_reset_frequency: limitModeSelect.value,
+    weekly_limit_ms:
+      Math.max(0, Number(document.getElementById('weeklyLimitInput').value) || 0) * 60000,
     daily_limit_ms: Number(document.getElementById('dailyLimitInput').value) * 60000,
     daily_limit_by_day: dailyLimitByDay,
     // 입력이 비어 있으면 Number('')가 NaN이라 bigint 컬럼 upsert가 통째로 실패한다 — 0(제한 없음)으로 접는다.

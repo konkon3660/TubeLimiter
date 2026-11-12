@@ -135,6 +135,9 @@
   "popup_stat_today_usage": {
     "message": "Watched today"
   },
+  "popup_stat_week_usage": {
+    "message": "Watched this week"
+  },
   "popup_stat_today_shorts": {
     "message": "Shorts today"
   },
@@ -247,10 +250,25 @@
     "message": "Sign in first to save your settings."
   },
   "options_section_daily_limit": {
-    "message": "⏱️ Daily watch limit"
+    "message": "⏱️ Watch limit"
   },
-  "options_by_day_toggle": {
-    "message": "Set a different limit per weekday"
+  "options_limit_mode_label": {
+    "message": "Limit style"
+  },
+  "options_limit_mode_daily": {
+    "message": "Same every day"
+  },
+  "options_limit_mode_by_day": {
+    "message": "By weekday"
+  },
+  "options_limit_mode_weekly": {
+    "message": "Weekly total"
+  },
+  "options_weekly_limit_label": {
+    "message": "Weekly limit (minutes, 0 = unlimited)"
+  },
+  "options_weekly_limit_hint": {
+    "message": "Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too."
   },
   "options_daily_limit_label": {
     "message": "Daily limit (minutes, 0 = unlimited)"
@@ -554,6 +572,9 @@
   "dashboard_daily_limit_value": {
     "message": "$1 min/day"
   },
+  "dashboard_weekly_limit_value": {
+    "message": "$1 min/week"
+  },
   "dashboard_best_record": {
     "message": "Best"
   },
@@ -696,7 +717,7 @@
     "message": "You've used up today's Shorts limit, so only Shorts are blocked. Regular videos still run on what's left of the overall limit."
   },
   "block_reason_usage_limit": {
-    "message": "You've reached today's watch time limit, so YouTube is paused."
+    "message": "You've reached your watch time limit, so YouTube is paused."
   },
   "block_reason_default": {
     "message": "YouTube is paused."
@@ -793,6 +814,12 @@
   },
   "options_hardcore_violation_by_day_limit": {
     "message": "raising a per-day limit"
+  },
+  "options_hardcore_violation_weekly_limit": {
+    "message": "raising the weekly limit"
+  },
+  "options_hardcore_violation_limit_mode": {
+    "message": "switching the limit style in a way that raises your real limit"
   },
   "options_hardcore_violation_shorts_limit": {
     "message": "raising the Shorts limit"

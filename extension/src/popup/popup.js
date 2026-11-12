@@ -2,7 +2,8 @@ import { getStorage, setStorage } from '../lib/storage.js';
 import { getTodayDate, getWeekStartDate, getMonthStartDate } from '../lib/time.js';
 import { supabase, getCurrentUser } from '../lib/supabaseClient.js';
 import { getLevelProgress } from '../lib/gamification.js';
-import { computeLimitForDate, computeShortsLimit } from '../lib/limits.js';
+import { computeShortsLimit, limitProgress } from '../lib/limits.js';
+import { mergeMillisByDate } from '../lib/historyMerge.js';
 import { combinedUsedMillis, remainingEmergencyUses } from '../lib/usageMerge.js';
 import { emergencyResetDate, DEFAULT_EMERGENCY_USES } from '../lib/dateRollover.js';
 import { resolveFocusStopTime } from '../lib/focusMode.js';
@@ -200,7 +201,7 @@ async function renderLocal() {
   }
 
   const [
-    { usage_history },
+    { usage_history, weeklyUsageRemote },
     { usage_history_shorts },
     { settingsCache },
     { emergency_uses_today },
@@ -209,7 +210,7 @@ async function renderLocal() {
     dailySync,
     emergencyBucket
   ] = await Promise.all([
-    getStorage(['usage_history']),
+    getStorage(['usage_history', 'weeklyUsageRemote']),
     getStorage(['usage_history_shorts']),
     getStorage(['settingsCache']),
     getStorage(['emergency_uses_today']),
@@ -246,10 +247,23 @@ async function renderLocal() {
           dailySync.dailyUsageCombinedMillis || 0
         )
       : localUsage;
-  const limitMs = computeLimitForDate(settingsCache, today);
-  const remaining = Number.isFinite(limitMs) ? Math.max(0, limitMs - todayUsage) : Infinity;
+  // 주간 모드면 이번 주 누적과 주간 한도로 보여준다(service-worker.js getUsageByDate와 같은 합산).
+  const {
+    usedMs: shownUsage,
+    limitMs,
+    weekly
+  } = limitProgress(
+    settingsCache,
+    today,
+    todayUsage,
+    mergeMillisByDate(usage_history, weeklyUsageRemote, 'usage_ms')
+  );
+  const remaining = Number.isFinite(limitMs) ? Math.max(0, limitMs - shownUsage) : Infinity;
 
-  document.getElementById('usageTime').textContent = formatMinutes(todayUsage);
+  document.getElementById('usageLabel').textContent = t(
+    weekly ? 'popup_stat_week_usage' : 'popup_stat_today_usage'
+  );
+  document.getElementById('usageTime').textContent = formatMinutes(shownUsage);
   document.getElementById('untilBlock').textContent = Number.isFinite(remaining)
     ? formatCountdown(remaining)
     : t('common_unlimited');
@@ -273,7 +287,7 @@ async function renderLocal() {
 
   const progressCircle = document.getElementById('progressCircle');
   if (Number.isFinite(limitMs) && limitMs > 0) {
-    const percentage = Math.min(100, Math.max(0, (todayUsage / limitMs) * 100));
+    const percentage = Math.min(100, Math.max(0, (shownUsage / limitMs) * 100));
     const degrees = (percentage / 100) * 360;
     progressCircle.style.background = `conic-gradient(var(--primary-color) ${degrees}deg, var(--light-gray) ${degrees}deg)`;
     progressCircle.title = t('popup_until_block_title', [formatCountdown(remaining)]);

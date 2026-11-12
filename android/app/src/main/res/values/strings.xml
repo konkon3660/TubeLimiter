@@ -80,7 +80,7 @@
     <string name="block_reason_focus_mode">집중 모드가 켜져 있어요</string>
     <string name="block_reason_scheduled">예약된 차단 시간이에요</string>
     <string name="block_reason_manual">직접 차단해 둔 상태예요</string>
-    <string name="block_reason_usage_limit">오늘 한도를 다 썼어요</string>
+    <string name="block_reason_usage_limit">시청 한도를 다 썼어요</string>
 
     <!-- 차단 오버레이 -->
     <string name="block_overlay_used_only">사용 %1$s</string>
@@ -109,6 +109,7 @@
     <string name="home_level_line">%1$s Lv.%2$d · %3$d/%4$d XP</string>
     <string name="home_ring_label">차단까지</string>
     <string name="home_stat_used_today">오늘 사용</string>
+    <string name="home_stat_used_week">이번 주 사용</string>
     <string name="home_stat_emergency_left">긴급 시청 남음</string>
     <string name="home_badge_monitoring">감시</string>
     <string name="home_badge_monitoring_on">감시 중</string>
@@ -188,6 +189,9 @@
     <string name="settings_limit_mode">한도 방식</string>
     <string name="settings_limit_mode_daily">매일 같음</string>
     <string name="settings_limit_mode_by_day">요일별</string>
+    <string name="settings_limit_mode_weekly">주간</string>
+    <string name="settings_weekly_limit">주간 한도</string>
+    <string name="settings_weekly_limit_hint">월요일 새벽 4시부터 한 주 동안 쓸 총량이에요. 다른 기기에서 본 시간도 같이 셉니다.</string>
     <string name="settings_daily_limit">하루 한도</string>
     <string name="settings_by_day_limit">요일별 한도</string>
     <string name="settings_minutes_entry_daily">직접 입력(분, 0=무제한)</string>
@@ -227,6 +231,7 @@
     <string name="settings_hardcore_violation_daily_limit">일일 한도는 늘릴 수 없어요(한도 없음으로 바꾸는 것도 마찬가지예요).</string>
     <string name="settings_hardcore_violation_by_day_limit">요일별 한도는 늘릴 수 없어요.</string>
     <string name="settings_hardcore_violation_limit_mode">한도 모드를 바꾸면 실제 한도가 늘어나요.</string>
+    <string name="settings_hardcore_violation_weekly_limit">주간 한도는 늘릴 수 없어요(한도 없음으로 바꾸는 것도 마찬가지예요).</string>
     <string name="settings_hardcore_violation_emergency">긴급 시청 허용 횟수를 늘리거나 리셋 주기를 짧게 할 수 없어요.</string>
     <string name="settings_hardcore_violation_schedule">예약 차단은 지우거나, 끄거나, 막는 시간을 줄일 수 없어요.</string>
     <string name="settings_schedule">예약 차단</string>

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeLimitForDate, computeShortsLimit } from '../src/lib/limits.js';
+import { computeLimitForDate, computeShortsLimit, limitProgress } from '../src/lib/limits.js';
+import { weekStartOf } from '../src/lib/time.js';
 
 // Cross-checked against android/app/src/test/java/com/tubelimiter/app/limit/LimitRulesTest.kt
 // and AlarmRulesTest.kt for equivalent scenarios. Note the extension's settings shape stores
@@ -125,4 +126,49 @@ test('요일별 한도 설정을 써도 Shorts 한도는 요일과 무관하게 
   };
   assert.equal(computeShortsLimit(settings), 10 * MIN);
   assert.notEqual(computeLimitForDate(settings, SUNDAY), computeLimitForDate(settings, WEDNESDAY));
+});
+
+// --- 주간 한도 (안드로이드 LimitRulesTest의 weekly 케이스와 같은 상황) ---
+
+const WEEKLY = { daily_limit_reset_frequency: 'weekly', weekly_limit_ms: 300 * MIN };
+
+test('주는 월요일에 시작한다 (4시 컷오프 날짜 기준)', () => {
+  assert.equal(weekStartOf(WEDNESDAY), '2026-08-31');
+  assert.equal(weekStartOf(SUNDAY), '2026-08-31');
+  assert.equal(weekStartOf('2026-08-31'), '2026-08-31');
+});
+
+test('주간 모드의 오늘 한도는 이번 주 앞 날짜들이 안 쓴 만큼이다', () => {
+  const usage = {
+    '2026-08-30': 500 * MIN, // 지난주 일요일 — 이번 주가 아니다
+    '2026-08-31': 100 * MIN,
+    '2026-09-01': 50 * MIN,
+    '2026-09-02': 999 * MIN // 오늘 몫은 한도 계산에 안 들어간다
+  };
+  assert.equal(computeLimitForDate(WEEKLY, WEDNESDAY, usage), 150 * MIN);
+  assert.equal(computeLimitForDate(WEEKLY, '2026-08-31', usage), 300 * MIN);
+});
+
+test('주간 모드는 0에서 멈추고, 0·미설정은 한도 없음이다', () => {
+  const usage = { '2026-08-31': 400 * MIN };
+  assert.equal(computeLimitForDate(WEEKLY, WEDNESDAY, usage), 0);
+  assert.equal(computeLimitForDate({ ...WEEKLY, weekly_limit_ms: 0 }, WEDNESDAY, usage), Infinity);
+  assert.equal(
+    computeLimitForDate({ daily_limit_reset_frequency: 'weekly' }, WEDNESDAY, usage),
+    Infinity
+  );
+});
+
+test('화면용 진행도는 주간 모드면 이번 주 누적과 주간 한도다', () => {
+  const usage = { '2026-08-31': 100 * MIN };
+  assert.deepEqual(limitProgress(WEEKLY, WEDNESDAY, 20 * MIN, usage), {
+    usedMs: 120 * MIN,
+    limitMs: 300 * MIN,
+    weekly: true
+  });
+  assert.deepEqual(limitProgress({ daily_limit_ms: 45 * MIN }, WEDNESDAY, 20 * MIN, usage), {
+    usedMs: 20 * MIN,
+    limitMs: 45 * MIN,
+    weekly: false
+  });
 });

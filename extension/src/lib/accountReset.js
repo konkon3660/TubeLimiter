@@ -110,6 +110,8 @@ export const ACCOUNT_DELETE_REMOVED_KEYS = Object.freeze([
   'emergencyUsesBucketDate',
   'emergencyUsesBucketRemote',
   'emergencyUsesBucketReported',
+  // 같은 이유로 이번 주 다른 기기 사용량 캐시(주간 한도)도. 로그아웃에서 지우면 주간 한도가 리필된다.
+  'weeklyUsageRemote',
 
   // 로컬 데이터의 주인 표식. 값 자체가 지운 계정의 user_id라 남겨둘 이유가 없다.
   ACCOUNT_OWNER_KEY,

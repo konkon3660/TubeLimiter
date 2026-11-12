@@ -68,6 +68,7 @@ import com.tubelimiter.app.limit.computeLimitMillis
 import com.tubelimiter.app.limit.effectiveEmergencyRemaining
 import com.tubelimiter.app.limit.hardcoreCooldownRemainingMillis
 import com.tubelimiter.app.limit.isScheduleActive
+import com.tubelimiter.app.limit.limitProgress
 import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
@@ -326,7 +327,7 @@ fun AppRoot() {
 
     val today = effectiveDate(nowMillis)
     val todayKey = today.toString()
-    val limitMillis = computeLimitMillis(settings.limit, today)
+    val limitMillis = computeLimitMillis(settings.limit, today, state.usageByDate())
 
     // Same combined figure the background service blocks on (documents/BACKEND.md) — this device's
     // own reading plus whatever other devices on the account have reported for today.
@@ -364,6 +365,7 @@ fun AppRoot() {
         scheduleBlockActive = scheduleWindow != null,
         manuallyBlocked = state.manuallyBlocked,
     ).blockReason()
+    val progress = limitProgress(settings.limit, today, effectiveUsedMillis, state.usageByDate())
 
     // One title bar shared by the three tabs. A tab switch re-expands it, so a new tab never
     // opens under a bar collapsed by the previous tab's scrolling.
@@ -402,7 +404,8 @@ fun AppRoot() {
         Crossfade(targetState = tab, animationSpec = tween(TAB_FADE_MILLIS), label = "tab") { shownTab ->
             when (shownTab) {
                 Tab.HOME -> HomeScreen(
-                    usedMillis = effectiveUsedMillis,
+                    usedMillis = progress.usedMillis,
+                    weekly = progress.weekly,
                     usageSync = if (account.signedIn) {
                         usageSyncStatus(
                             todayKey,
@@ -441,7 +444,7 @@ fun AppRoot() {
                             }
                         }
                     },
-                    limitMillis = limitMillis,
+                    limitMillis = progress.limitMillis,
                     blockReason = blockReason,
                     focusEndMillis = state.focusEndMillis,
                     focusDelayEndMillis = state.focusDelayEndMillis,
@@ -593,6 +596,9 @@ fun AppRoot() {
                             if (index in updated.indices) updated[index] = minutes
                             current.copy(limit = current.limit.copy(byDayMinutes = updated))
                         }
+                    },
+                    onWeeklyLimitChange = { minutes ->
+                        editSettings { it.copy(limit = it.limit.copy(weeklyLimitMinutes = minutes)) }
                     },
                     onFrequencyChange = { frequency ->
                         editSettings { it.copy(limit = it.limit.copy(frequency = frequency)) }

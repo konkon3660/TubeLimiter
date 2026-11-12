@@ -57,9 +57,11 @@ fun resolveLimitForDate(
     limitHistory: Map<String, Long>,
     config: LimitConfig,
     date: LocalDate,
+    /** 주간 모드 추정치용 날짜별 사용량 ([computeLimitMillis] 참고). */
+    usageByDate: Map<String, Long>,
 ): ResolvedLimit {
     val recorded = limitHistory[date.toString()]
-        ?: return ResolvedLimit(computeLimitMillis(config, date), estimated = true)
+        ?: return ResolvedLimit(computeLimitMillis(config, date, usageByDate), estimated = true)
     return ResolvedLimit(
         limitMillis = if (recorded < 0L) UNLIMITED_MILLIS else recorded,
         estimated = false,
@@ -152,16 +154,17 @@ fun planRolloverLimits(
     settledDates: List<LocalDate>,
     today: LocalDate,
     retained: Set<String>,
+    usageByDate: Map<String, Long>,
 ): RolloverLimitPlan {
     val updates = settledDates
         .filter { it.toString() in retained }
         .map { date ->
             LimitHistoryEntry(
                 date = date.toString(),
-                limitMillis = computeLimitMillis(config, date),
+                limitMillis = computeLimitMillis(config, date, usageByDate),
                 keepExisting = true,
             )
-        } + LimitHistoryEntry(today.toString(), computeLimitMillis(config, today))
+        } + LimitHistoryEntry(today.toString(), computeLimitMillis(config, today, usageByDate))
 
     // AppState.recordLimitHistory가 쓰는 keepKeys와 같은 집합이어야 갱신 뒤의 맵이 실제 저장될
     // 값과 일치한다(그쪽도 keepKeys에 updates의 날짜를 더한다).
@@ -174,7 +177,7 @@ fun planRolloverLimits(
     return RolloverLimitPlan(
         historyUpdates = updates,
         limitsByDate = settledDates.associate { date ->
-            date.toString() to resolveLimitForDate(recorded, config, date).limitMillis
+            date.toString() to resolveLimitForDate(recorded, config, date, usageByDate).limitMillis
         },
     )
 }

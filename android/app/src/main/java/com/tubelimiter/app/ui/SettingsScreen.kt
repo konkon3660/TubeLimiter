@@ -71,6 +71,8 @@ import com.tubelimiter.app.limit.LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
+import com.tubelimiter.app.limit.WEEKLY_LIMIT_PRESETS_MINUTES
+import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.locale.AppLanguage
 import com.tubelimiter.app.ui.components.ChipGroup
 import com.tubelimiter.app.ui.components.HelperText
@@ -113,6 +115,7 @@ fun SettingsScreen(
     onDeleteAccount: () -> Unit,
     onDailyLimitChange: (Int) -> Unit,
     onByDayChange: (Int, Int) -> Unit,
+    onWeeklyLimitChange: (Int) -> Unit,
     onFrequencyChange: (LimitFrequency) -> Unit,
     onEmergencyAllowanceChange: (Int) -> Unit,
     onEmergencyResetChange: (EmergencyResetFrequency) -> Unit,
@@ -183,17 +186,37 @@ fun SettingsScreen(
         // the first, and keeping them together shows that at a glance.
         SectionCard(title = stringResource(R.string.settings_limit_mode)) {
             SegmentedChoice(
-                options = listOf(LimitFrequency.DAILY, LimitFrequency.BY_DAY),
+                options = LimitFrequency.entries.toList(),
                 selected = settings.limit.frequency,
                 label = {
                     stringResource(
-                        if (it == LimitFrequency.DAILY) R.string.settings_limit_mode_daily else R.string.settings_limit_mode_by_day,
+                        when (it) {
+                            LimitFrequency.DAILY -> R.string.settings_limit_mode_daily
+                            LimitFrequency.BY_DAY -> R.string.settings_limit_mode_by_day
+                            LimitFrequency.WEEKLY -> R.string.settings_limit_mode_weekly
+                        },
                     )
                 },
                 onSelect = onFrequencyChange,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (settings.limit.frequency == LimitFrequency.DAILY) {
+            if (settings.limit.frequency == LimitFrequency.WEEKLY) {
+                SubHeading(stringResource(R.string.settings_weekly_limit))
+                HelperText(stringResource(R.string.settings_weekly_limit_hint))
+                ChipGroup(
+                    options = withCurrent(WEEKLY_LIMIT_PRESETS_MINUTES, settings.limit.weeklyLimitMinutes),
+                    selected = settings.limit.weeklyLimitMinutes,
+                    label = { formatDuration(context, minutesToMillis(it)) },
+                    onSelect = onWeeklyLimitChange,
+                )
+                NumberEntryField(
+                    label = stringResource(R.string.settings_minutes_entry_daily),
+                    value = settings.limit.weeklyLimitMinutes,
+                    minValue = 0,
+                    onCommit = onWeeklyLimitChange,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (settings.limit.frequency == LimitFrequency.DAILY) {
                 SubHeading(stringResource(R.string.settings_daily_limit))
                 ChipGroup(
                     options = withCurrent(LIMIT_PRESETS_MINUTES, settings.limit.dailyLimitMinutes),
@@ -715,6 +738,7 @@ private fun hardcoreViolationLabelRes(violation: HardcoreViolation): Int = when 
     HardcoreViolation.DAILY_LIMIT -> R.string.settings_hardcore_violation_daily_limit
     HardcoreViolation.BY_DAY_LIMIT -> R.string.settings_hardcore_violation_by_day_limit
     HardcoreViolation.LIMIT_MODE -> R.string.settings_hardcore_violation_limit_mode
+    HardcoreViolation.WEEKLY_LIMIT -> R.string.settings_hardcore_violation_weekly_limit
     HardcoreViolation.EMERGENCY -> R.string.settings_hardcore_violation_emergency
     HardcoreViolation.SCHEDULE -> R.string.settings_hardcore_violation_schedule
 }
@@ -944,6 +968,7 @@ private fun SettingsScreenPreview() {
             onDeleteAccount = {},
             onDailyLimitChange = {},
             onByDayChange = { _, _ -> },
+            onWeeklyLimitChange = {},
             onFrequencyChange = {},
             onEmergencyAllowanceChange = {},
             onEmergencyResetChange = {},

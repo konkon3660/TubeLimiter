@@ -34,14 +34,12 @@ import com.tubelimiter.app.data.Settings
  * ([com.tubelimiter.app.sync.SETTINGS_COLUMNS]), [Settings]에 필드조차 없다 — 소유하지 않는
  * 값을 판정하면 "이 기기가 그 값을 안다"는 뜻이 되어 그 계약이 깨진다.
  *
- * ## 여기 있고 확장에 없는 것
+ * ## 한도 모드
  *
- * [HardcoreViolation.LIMIT_MODE]는 안드로이드에만 있다. 확장 옵션 화면에는 한도 모드가 별도
- * 컨트롤로 없지만 안드로이드 설정 화면에는 "매일 / 요일별" 칩이 있어서, 일일 한도 15분 +
- * 요일별 120분인 상태에서 모드만 요일별로 넘기면 **값은 하나도 안 건드리고** 실제 한도가
- * 여덟 배가 된다. 확장 규칙만 그대로 옮기면 이 칩이 그 자리에서 우회로가 되므로 한 항목을
- * 더 둔다. 판정은 "모드가 바뀌었고, 그 결과 어느 요일에서든 실제 한도가 커진다"일 때만이라
- * 강화 방향(요일별로 넘기면서 전부 줄이기)은 그대로 통과한다.
+ * [HardcoreViolation.LIMIT_MODE]: 일일 한도 15분 + 요일별 120분인 상태에서 모드만 요일별로
+ * 넘기면 **값은 하나도 안 건드리고** 실제 한도가 여덟 배가 된다. 그래서 "모드가 바뀌었고, 그
+ * 결과 어느 요일에서든(또는 주 총량이) 실제 한도가 커진다"면 막는다. 강화 방향(요일별로
+ * 넘기면서 전부 줄이기)은 그대로 통과한다. 확장 `limitMode`도 같은 규칙이다.
  */
 enum class HardcoreViolation(
     /** 어느 `settings` 컬럼 때문에 막혔는가. 화면 문구는 UI가 붙인다(확장의 messageKey와 같은 역할). */
@@ -50,6 +48,7 @@ enum class HardcoreViolation(
     DAILY_LIMIT("daily_limit_ms"),
     BY_DAY_LIMIT("daily_limit_by_day"),
     LIMIT_MODE("daily_limit_reset_frequency"),
+    WEEKLY_LIMIT("weekly_limit_ms"),
     EMERGENCY("emergency_config"),
     SCHEDULE("scheduled_blocks"),
 }
@@ -62,11 +61,24 @@ private const val MINUTES_PER_DAY = 24 * 60
  */
 private fun limitValue(minutes: Int): Long = if (minutes <= 0) Long.MAX_VALUE else minutes.toLong()
 
-/** [dayIndex]에 실제로 적용되는 한도. 모드 변경이 한도를 얼마나 풀어주는지는 이걸로만 잰다. */
+/**
+ * [dayIndex] 하루에 최대로 볼 수 있는 양. 주간 모드는 하루에 주간 한도를 다 쓸 수 있어서 그
+ * 값이다. 모드 변경이 한도를 얼마나 풀어주는지는 이것과 [weeklyCapacity]로만 잰다.
+ */
 private fun effectiveLimitValue(config: LimitConfig, dayIndex: Int): Long = when (config.frequency) {
     LimitFrequency.BY_DAY -> limitValue(config.byDayMinutes.getOrNull(dayIndex) ?: config.dailyLimitMinutes)
     LimitFrequency.DAILY -> limitValue(config.dailyLimitMinutes)
+    LimitFrequency.WEEKLY -> limitValue(config.weeklyLimitMinutes)
 }
+
+/** 한 주에 최대로 볼 수 있는 양. 무제한 요일이 하나라도 있으면 무제한이다. */
+private fun weeklyCapacity(config: LimitConfig): Long =
+    if (config.frequency == LimitFrequency.WEEKLY) {
+        limitValue(config.weeklyLimitMinutes)
+    } else {
+        val days = (0 until 7).map { effectiveLimitValue(config, it) }
+        if (Long.MAX_VALUE in days) Long.MAX_VALUE else days.sum()
+    }
 
 /**
  * 예약 차단 하나가 실제로 막는 분량(요일 수 × 구간 길이). 꺼져 있으면 0이고, 자정을 넘는
@@ -111,13 +123,24 @@ fun findHardcoreViolations(previous: Settings, next: Settings): List<HardcoreVio
     }
     if (weakerDay) violations += HardcoreViolation.BY_DAY_LIMIT
 
-    // 한도 모드(안드로이드 전용 항목 — 파일 맨 위 주석 참고). 값이 아니라 "실제로 적용되는
-    // 한도"로 재므로, 모드를 바꾸면서 동시에 더 조이는 편집은 통과한다.
+    if (limitValue(next.limit.weeklyLimitMinutes) > limitValue(previous.limit.weeklyLimitMinutes)) {
+        violations += HardcoreViolation.WEEKLY_LIMIT
+    }
+
+    // 한도 모드(파일 맨 위 주석 참고). 값이 아니라 "실제로 적용되는 한도"로 재므로, 모드를
+    // 바꾸면서 동시에 더 조이는 편집은 통과한다. 주간 모드가 끼면 하루치와 주 총량이 서로 다른
+    // 방향으로 움직일 수 있어서(매일 30분 → 주 200분: 총량은 줄지만 하루에 200분을 볼 수 있다)
+    // 둘 다 안 늘어야 통과한다. 주간에서 **나가는** 건 값과 무관하게 막는다: 주 중간이면 이미 쓴
+    // 시간이 셈에서 빠져 남은 몫이 리필된다(주 210분 중 200분을 쓴 수요일에 매일 30분으로 바꾸면
+    // 10분이 아니라 수~일 150분). 사용량을 모르는 이 판정으로는 안전한 경우를 가를 수 없다.
     if (next.limit.frequency != previous.limit.frequency) {
+        val leavesWeekly = previous.limit.frequency == LimitFrequency.WEEKLY
         val loosensSomeDay = (0 until 7).any { day ->
             effectiveLimitValue(next.limit, day) > effectiveLimitValue(previous.limit, day)
         }
-        if (loosensSomeDay) violations += HardcoreViolation.LIMIT_MODE
+        if (leavesWeekly || loosensSomeDay || weeklyCapacity(next.limit) > weeklyCapacity(previous.limit)) {
+            violations += HardcoreViolation.LIMIT_MODE
+        }
     }
 
     // 긴급 시청: 허용 횟수를 늘리는 것과 리셋 주기를 짧게 만드는 것 둘 다 약화다

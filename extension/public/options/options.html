@@ -563,10 +563,19 @@
       <div class="control-section">
         <h4 data-i18n="options_section_daily_limit"></h4>
         <div class="field-row">
-          <label class="checkbox-row"
-            ><input type="checkbox" id="byDayToggle" />
-            <span data-i18n="options_by_day_toggle"></span
-          ></label>
+          <label for="limitModeSelect" data-i18n="options_limit_mode_label"></label>
+          <select id="limitModeSelect">
+            <option value="daily" data-i18n="options_limit_mode_daily"></option>
+            <option value="by_day" data-i18n="options_limit_mode_by_day"></option>
+            <option value="weekly" data-i18n="options_limit_mode_weekly"></option>
+          </select>
+        </div>
+        <div id="weeklyLimitBlock" style="display: none">
+          <div class="field-row">
+            <label for="weeklyLimitInput" data-i18n="options_weekly_limit_label"></label>
+            <input type="number" id="weeklyLimitInput" min="0" value="210" />
+          </div>
+          <div class="input-hint" data-i18n="options_weekly_limit_hint"></div>
         </div>
         <div id="simpleLimitBlock" class="field-row">
           <label for="dailyLimitInput" data-i18n="options_daily_limit_label"></label>

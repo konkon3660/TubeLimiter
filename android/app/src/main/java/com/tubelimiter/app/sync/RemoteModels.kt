@@ -36,6 +36,7 @@ data class RemoteSettings(
     @SerialName("daily_limit_ms") val dailyLimitMs: Long? = null,
     @SerialName("daily_limit_by_day") val dailyLimitByDay: JsonObject? = null,
     @SerialName("daily_limit_reset_frequency") val resetFrequency: String? = null,
+    @SerialName("weekly_limit_ms") val weeklyLimitMs: Long? = null,
     @SerialName("emergency_config") val emergencyConfig: JsonObject? = null,
     @SerialName("alarm_interval_minutes") val alarmIntervalMinutes: Int? = null,
     @SerialName("alarm_milestones_enabled") val alarmMilestonesEnabled: Boolean? = null,
@@ -110,6 +111,7 @@ object SettingsColumn {
     const val DAILY_LIMIT_MS = "daily_limit_ms"
     const val DAILY_LIMIT_BY_DAY = "daily_limit_by_day"
     const val DAILY_LIMIT_RESET_FREQUENCY = "daily_limit_reset_frequency"
+    const val WEEKLY_LIMIT_MS = "weekly_limit_ms"
     const val EMERGENCY_CONFIG = "emergency_config"
     const val ALARM_INTERVAL_MINUTES = "alarm_interval_minutes"
     const val ALARM_MILESTONES_ENABLED = "alarm_milestones_enabled"
@@ -122,6 +124,7 @@ val SETTINGS_COLUMNS = listOf(
     SettingsColumn.DAILY_LIMIT_MS,
     SettingsColumn.DAILY_LIMIT_BY_DAY,
     SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY,
+    SettingsColumn.WEEKLY_LIMIT_MS,
     SettingsColumn.EMERGENCY_CONFIG,
     SettingsColumn.ALARM_INTERVAL_MINUTES,
     SettingsColumn.ALARM_MILESTONES_ENABLED,
@@ -148,6 +151,7 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
     limit = LimitConfig(
         dailyLimitMinutes = dailyLimitMs?.let { (it / 60_000L).toInt() } ?: local.limit.dailyLimitMinutes,
         byDayMinutes = decodeByDay(dailyLimitByDay, local.limit.byDayMinutes),
+        weeklyLimitMinutes = weeklyLimitMs?.let { (it / 60_000L).toInt() } ?: local.limit.weeklyLimitMinutes,
         frequency = decodeFrequency(resetFrequency, local.limit.frequency),
     ),
     monitoringEnabled = local.monitoringEnabled,
@@ -192,6 +196,7 @@ fun Settings.toRemoteJson(userId: String, columns: Set<String>? = null): JsonObj
             },
         )
         put(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY, encodeFrequency(limit.frequency))
+        put(SettingsColumn.WEEKLY_LIMIT_MS, limit.weeklyLimitMinutes * 60_000L)
         put(
             SettingsColumn.EMERGENCY_CONFIG,
             buildJsonObject {
@@ -223,6 +228,7 @@ fun changedSettingsColumns(previous: Settings, next: Settings): Set<String> = bu
     if (previous.limit.dailyLimitMinutes != next.limit.dailyLimitMinutes) add(SettingsColumn.DAILY_LIMIT_MS)
     if (previous.limit.byDayMinutes != next.limit.byDayMinutes) add(SettingsColumn.DAILY_LIMIT_BY_DAY)
     if (previous.limit.frequency != next.limit.frequency) add(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY)
+    if (previous.limit.weeklyLimitMinutes != next.limit.weeklyLimitMinutes) add(SettingsColumn.WEEKLY_LIMIT_MS)
     // 두 값이 한 jsonb 컬럼에 같이 들어가므로 하나만 바뀌어도 컬럼 전체가 달라진 것이다.
     if (previous.emergencyAllowance != next.emergencyAllowance ||
         previous.emergencyResetFrequency != next.emergencyResetFrequency
@@ -255,6 +261,9 @@ fun Settings.withColumnsFrom(source: Settings, columns: Set<String>): Settings {
     }
     if (SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY in columns) {
         result = result.copy(limit = result.limit.copy(frequency = source.limit.frequency))
+    }
+    if (SettingsColumn.WEEKLY_LIMIT_MS in columns) {
+        result = result.copy(limit = result.limit.copy(weeklyLimitMinutes = source.limit.weeklyLimitMinutes))
     }
     // 두 값이 한 jsonb 컬럼에 같이 들어간다(changedSettingsColumns의 같은 자리 참고).
     if (SettingsColumn.EMERGENCY_CONFIG in columns) {
@@ -292,12 +301,14 @@ private fun decodeByDay(raw: JsonObject?, fallback: List<Int>): List<Int> {
 private fun decodeFrequency(raw: String?, fallback: LimitFrequency): LimitFrequency = when (raw) {
     "by_day" -> LimitFrequency.BY_DAY
     "daily" -> LimitFrequency.DAILY
+    "weekly" -> LimitFrequency.WEEKLY
     else -> fallback
 }
 
 private fun encodeFrequency(frequency: LimitFrequency): String = when (frequency) {
     LimitFrequency.BY_DAY -> "by_day"
     LimitFrequency.DAILY -> "daily"
+    LimitFrequency.WEEKLY -> "weekly"
 }
 
 /** Days arrive as 0/1 ints (Sunday=0), matching `daily_limit_by_day`'s convention. */

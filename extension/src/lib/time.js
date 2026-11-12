@@ -33,12 +33,16 @@ export function formatDate(date) {
 }
 
 export function getWeekStartDate() {
-  const now = getEffectiveNow();
-  const dayOfWeek = now.getDay(); // Sunday - 0
-  const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); // Monday 기준
-  const weekStart = new Date(now);
-  weekStart.setDate(diff);
-  return formatDate(weekStart);
+  return weekStartOf(getTodayDate());
+}
+
+/** dateStr('YYYY-MM-DD')이 속한 주의 월요일 (안드로이드 usage/DayWindow.kt weekStartDate). */
+export function weekStartOf(dateStr) {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  const dayOfWeek = date.getDay(); // Sunday - 0
+  date.setDate(day - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  return formatDate(date);
 }
 
 export function getMonthStartDate() {

@@ -71,7 +71,7 @@
     <string name="block_reason_focus_mode">Focus mode is on</string>
     <string name="block_reason_scheduled">This is a scheduled block</string>
     <string name="block_reason_manual">You blocked this yourself</string>
-    <string name="block_reason_usage_limit">Today\'s limit is used up</string>
+    <string name="block_reason_usage_limit">Your watch limit is used up</string>
 
     <string name="block_overlay_used_only">%1$s watched</string>
     <string name="block_overlay_used_of_limit">%1$s watched · %2$s limit</string>
@@ -102,6 +102,7 @@
     <string name="home_level_line">%1$s Lv.%2$d · %3$d/%4$d XP</string>
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
+    <string name="home_stat_used_week">Watched this week</string>
     <string name="home_stat_emergency_left">Emergency passes left</string>
     <string name="home_badge_monitoring">Monitoring</string>
     <string name="home_badge_monitoring_on">On</string>
@@ -176,6 +177,9 @@
     <string name="settings_limit_mode">Limit style</string>
     <string name="settings_limit_mode_daily">Same every day</string>
     <string name="settings_limit_mode_by_day">By weekday</string>
+    <string name="settings_limit_mode_weekly">Weekly</string>
+    <string name="settings_weekly_limit">Weekly limit</string>
+    <string name="settings_weekly_limit_hint">Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too.</string>
     <string name="settings_daily_limit">Daily limit</string>
     <string name="settings_by_day_limit">Limit per weekday</string>
     <string name="settings_minutes_entry_daily">Custom minutes (0 = no limit)</string>
@@ -213,6 +217,7 @@
     <string name="settings_hardcore_violation_daily_limit">The daily limit can\'t go up (switching it to unlimited counts too).</string>
     <string name="settings_hardcore_violation_by_day_limit">Per-day limits can\'t go up.</string>
     <string name="settings_hardcore_violation_limit_mode">Switching the limit mode would raise your real limit.</string>
+    <string name="settings_hardcore_violation_weekly_limit">The weekly limit can\'t go up (switching it to unlimited counts too).</string>
     <string name="settings_hardcore_violation_emergency">You can\'t add emergency passes or make them reset more often.</string>
     <string name="settings_hardcore_violation_schedule">Scheduled blocks can\'t be deleted, turned off, or shortened.</string>
     <string name="settings_schedule">Scheduled blocks</string>

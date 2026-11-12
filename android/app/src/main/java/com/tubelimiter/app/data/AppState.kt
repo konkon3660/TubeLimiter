@@ -20,8 +20,10 @@ import com.tubelimiter.app.limit.LimitHistoryEntry
 import com.tubelimiter.app.limit.planLimitHistoryUpdate
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.sync.PendingSettings
+import com.tubelimiter.app.sync.RemoteDailyUsageRow
 import com.tubelimiter.app.sync.decodePendingSettings
 import com.tubelimiter.app.sync.encodePendingSettings
+import com.tubelimiter.app.sync.mergeMillisByDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -76,6 +78,10 @@ private val KEY_LAST_EMERGENCY_GRANTED_AT = longPreferencesKey("last_emergency_g
  * 두지 않으면 리셋이 지나도 옛 제한이 남아 허용 횟수를 깎는다. */
 private val KEY_EMERGENCY_USES_OTHER_DEVICES = intPreferencesKey("emergency_uses_other_devices")
 private val KEY_EMERGENCY_USES_OTHER_DEVICES_KEY = stringPreferencesKey("emergency_uses_other_devices_key")
+
+/** 주간 한도용: 서버 `daily_usage`의 이번 주 앞 날짜들(날짜 -> usage_ms, 모든 기기 합). 동기화가
+ * 성공할 때만 통째로 바뀐다. 포맷은 [encodeLongMap]. */
+private val KEY_WEEK_USAGE_REMOTE = stringPreferencesKey("week_usage_remote")
 
 private val KEY_DAILY_USAGE_SYNC_DATE = stringPreferencesKey("daily_usage_sync_date")
 private val KEY_DAILY_USAGE_SYNCED_MILLIS = longPreferencesKey("daily_usage_synced_millis")
@@ -166,6 +172,8 @@ internal val ACCOUNT_DATA_KEYS: List<Preferences.Key<*>> = listOf(
     // (로그아웃에서는 일부러 남긴다 — 아래 clearAccountData 주석 참고).
     KEY_EMERGENCY_USES_OTHER_DEVICES,
     KEY_EMERGENCY_USES_OTHER_DEVICES_KEY,
+    // 같은 이유로 이번 주 다른 기기 사용량 캐시도. 로그아웃에서 지우면 주간 한도가 리필된다.
+    KEY_WEEK_USAGE_REMOTE,
 
     // 진단 기록도 이 계정과의 통신 기록이다. 남겨두면 이미 없는 계정의 실패 목록이 계속 보이고,
     // "마지막 성공" 시각도 다음 계정의 24시간 판정에 그대로 끼어든다.
@@ -255,6 +263,8 @@ data class RuntimeState(
     /** 다른 기기가 이번 버킷에 쓴 긴급 시청 횟수 (마지막 동기화 성공 시점 기준)와 그 버킷 키. */
     val emergencyUsesOtherDevices: Int = 0,
     val emergencyUsesOtherDevicesKey: String? = null,
+    /** 서버가 아는 이번 주 앞 날짜들 사용량(모든 기기 합). 주간 한도 판정에 쓴다 — [usageByDate]. */
+    val weekUsageRemote: Map<String, Long> = emptyMap(),
     /** Date this device last told the server about its usage, and how much it reported. */
     val dailyUsageSyncDate: String? = null,
     val dailyUsageSyncedMillis: Long = 0L,
@@ -313,6 +323,13 @@ data class RuntimeState(
 
     /** 날짜별 로컬 긴급 시청 횟수 — 버킷 합계를 낼 때 [com.tubelimiter.app.sync.combinedEmergencyUses]에 넘긴다. */
     fun emergencyUsesByDate(): Map<String, Int> = emergencyUseHistory.mapValues { it.value.toInt() }
+
+    /**
+     * 한도 계산([com.tubelimiter.app.limit.computeLimitMillis])에 넘길 날짜별 사용량: 이 기기 기록과
+     * 서버 기록 중 큰 쪽(서버 행에 이 기기 몫이 이미 있어서 더하지 않는다 — 대시보드와 같은 규칙).
+     */
+    fun usageByDate(): Map<String, Long> =
+        mergeMillisByDate(usageHistory, weekUsageRemote.map { (date, ms) -> RemoteDailyUsageRow(date, ms) }) { it.usageMs }
 }
 
 class AppState(private val context: Context) {
@@ -361,6 +378,7 @@ class AppState(private val context: Context) {
         dailyUsageSyncDate = this[KEY_DAILY_USAGE_SYNC_DATE],
         dailyUsageSyncedMillis = this[KEY_DAILY_USAGE_SYNCED_MILLIS] ?: 0L,
         dailyUsageCombinedMillis = this[KEY_DAILY_USAGE_COMBINED_MILLIS] ?: 0L,
+        weekUsageRemote = decodeLongMap(this[KEY_WEEK_USAGE_REMOTE]),
         dailyUsageEmergencySyncedMillis = this[KEY_DAILY_USAGE_EMERGENCY_SYNCED_MILLIS] ?: 0L,
         dailyUsageEmergencyUsesSynced = this[KEY_DAILY_USAGE_EMERGENCY_USES_SYNCED] ?: 0,
         scheduleBlockWasActive = this[KEY_SCHEDULE_BLOCK_WAS_ACTIVE] ?: false,
@@ -590,6 +608,10 @@ class AppState(private val context: Context) {
         prefs[KEY_DAILY_USAGE_EMERGENCY_SYNCED_MILLIS] = emergencySyncedMillis
         prefs[KEY_DAILY_USAGE_EMERGENCY_USES_SYNCED] = emergencyUsesSynced
         prefs[KEY_LAST_USAGE_SYNC_SUCCESS_AT] = atMillis
+    }
+
+    suspend fun recordWeekUsageRemote(usageByDate: Map<String, Long>) = edit { prefs ->
+        prefs[KEY_WEEK_USAGE_REMOTE] = encodeLongMap(usageByDate)
     }
 
     /**

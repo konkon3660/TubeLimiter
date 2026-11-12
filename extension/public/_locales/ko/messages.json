@@ -146,6 +146,9 @@
   "popup_stat_today_usage": {
     "message": "오늘 사용"
   },
+  "popup_stat_week_usage": {
+    "message": "이번 주 사용"
+  },
   "popup_stat_today_shorts": {
     "message": "오늘 Shorts"
   },
@@ -268,10 +271,25 @@
     "message": "설정을 저장하려면 먼저 로그인하세요."
   },
   "options_section_daily_limit": {
-    "message": "⏱️ 일일 시청 제한"
+    "message": "⏱️ 시청 제한"
   },
-  "options_by_day_toggle": {
-    "message": "요일별로 다르게 설정"
+  "options_limit_mode_label": {
+    "message": "한도 방식"
+  },
+  "options_limit_mode_daily": {
+    "message": "매일 같음"
+  },
+  "options_limit_mode_by_day": {
+    "message": "요일별"
+  },
+  "options_limit_mode_weekly": {
+    "message": "주간 총량"
+  },
+  "options_weekly_limit_label": {
+    "message": "주간 제한(분, 0=무제한)"
+  },
+  "options_weekly_limit_hint": {
+    "message": "월요일 새벽 4시부터 한 주 동안 쓸 총량이에요. 다른 기기에서 본 시간도 같이 셉니다."
   },
   "options_daily_limit_label": {
     "message": "하루 제한(분, 0=무제한)"
@@ -590,6 +608,10 @@
     "message": "하루 $1분",
     "description": "$1: minutes."
   },
+  "dashboard_weekly_limit_value": {
+    "message": "주 $1분",
+    "description": "$1: minutes."
+  },
   "dashboard_best_record": {
     "message": "최고 기록"
   },
@@ -745,7 +767,7 @@
     "message": "Shorts 일일 한도를 다 써서 Shorts만 제한되었습니다. 일반 영상은 남은 한도만큼 볼 수 있어요."
   },
   "block_reason_usage_limit": {
-    "message": "일일 사용 시간 제한을 초과하여 유튜브 시청이 제한되었습니다."
+    "message": "시청 시간 제한을 초과하여 유튜브 시청이 제한되었습니다."
   },
   "block_reason_default": {
     "message": "유튜브 시청이 제한되었습니다."
@@ -853,6 +875,12 @@
   },
   "options_hardcore_violation_by_day_limit": {
     "message": "요일별 한도 늘리기"
+  },
+  "options_hardcore_violation_weekly_limit": {
+    "message": "주간 한도 늘리기"
+  },
+  "options_hardcore_violation_limit_mode": {
+    "message": "실제 한도가 늘어나는 한도 방식 변경"
   },
   "options_hardcore_violation_shorts_limit": {
     "message": "Shorts 한도 늘리기"

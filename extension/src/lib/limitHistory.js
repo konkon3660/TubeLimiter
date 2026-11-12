@@ -43,9 +43,10 @@ export function serializeLimitMs(limitMs) {
  * @param {object|null|undefined} limitHistory { 'YYYY-MM-DD': ms } 맵
  * @param {object|null|undefined} settings settingsCache (근사치 계산용)
  * @param {string} date 'YYYY-MM-DD'
+ * @param {object} [usageByDate] 주간 모드 근사치용 날짜별 사용량 (limits.js computeLimitForDate 참고)
  * @returns {{limitMs: number, estimated: boolean}} 무제한은 Infinity로 되돌아온다.
  */
-export function resolveLimitForDate(limitHistory, settings, date) {
+export function resolveLimitForDate(limitHistory, settings, date, usageByDate) {
   const recorded = (limitHistory || {})[date];
   if (recorded !== undefined && recorded !== null) {
     const value = Number(recorded);
@@ -53,7 +54,7 @@ export function resolveLimitForDate(limitHistory, settings, date) {
       return { limitMs: value < 0 ? Infinity : value, estimated: false };
     }
   }
-  return { limitMs: computeLimitForDate(settings, date), estimated: true };
+  return { limitMs: computeLimitForDate(settings, date, usageByDate), estimated: true };
 }
 
 /**
@@ -129,18 +130,19 @@ export function planLimitHistoryUpdate(
  * @param {object|null|undefined} settings settingsCache
  * @param {string[]} dates 정산할 지난 날짜들 (planDateRollover의 결과)
  * @param {string} today getTodayDate()
+ * @param {object} [usageByDate] 주간 모드용 날짜별 사용량
  * @returns {{updates: Array, limitByDate: Object}} limitByDate의 무제한은 Infinity다.
  */
-export function planRolloverLimits(limitHistory, settings, dates, today) {
+export function planRolloverLimits(limitHistory, settings, dates, today, usageByDate) {
   const updates = [];
   const limitByDate = {};
   for (const date of dates || []) {
-    const { limitMs } = resolveLimitForDate(limitHistory, settings, date);
+    const { limitMs } = resolveLimitForDate(limitHistory, settings, date, usageByDate);
     limitByDate[date] = limitMs;
     // 기록이 있으면 그 값 그대로라 keepExisting과 결과가 같고, 없으면 방금 판정에 쓴 근사치가
     // 그대로 기록된다 - 어느 쪽이든 "판정한 값 = 남는 값"이다.
     updates.push({ date, limitMs, keepExisting: true });
   }
-  updates.push({ date: today, limitMs: computeLimitForDate(settings, today) });
+  updates.push({ date: today, limitMs: computeLimitForDate(settings, today, usageByDate) });
   return { updates, limitByDate };
 }

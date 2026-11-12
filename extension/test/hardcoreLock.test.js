@@ -162,3 +162,37 @@ test('여러 항목을 한 번에 약화시키면 전부 보고한다', () => {
   assert.ok(keys.includes(HARDCORE_VIOLATION.alwaysBlockShorts));
   assert.ok(keys.includes(HARDCORE_VIOLATION.scheduledBlocks));
 });
+
+// --- 주간 한도 · 한도 방식 (안드로이드 HardcoreLockTest의 weekly 케이스와 같은 상황) ---
+
+test('주간 한도는 늘리거나 없앨 수 없고, 줄이는 건 된다', () => {
+  const prev = withChange({ daily_limit_reset_frequency: 'weekly', weekly_limit_ms: 210 * 60000 });
+  const of = (ms) => keysOf(findHardcoreViolations(prev, { ...prev, weekly_limit_ms: ms }));
+  assert.deepEqual(of(300 * 60000), [HARDCORE_VIOLATION.weeklyLimit]);
+  assert.deepEqual(of(0), [HARDCORE_VIOLATION.weeklyLimit]);
+  assert.deepEqual(of(120 * 60000), []);
+});
+
+test('주간으로 바꿔서 하루에 더 볼 수 있게 되면 막는다', () => {
+  // 주 총량(200 < 210)은 줄지만 하루에 200분을 볼 수 있게 된다.
+  const prev = withChange({ daily_limit_ms: 30 * 60000, weekly_limit_ms: 200 * 60000 });
+  const next = { ...prev, daily_limit_reset_frequency: 'weekly' };
+  assert.deepEqual(keysOf(findHardcoreViolations(prev, next)), [HARDCORE_VIOLATION.limitMode]);
+
+  const tight = withChange({ daily_limit_ms: 30 * 60000, weekly_limit_ms: 30 * 60000 });
+  const tightNext = { ...tight, daily_limit_reset_frequency: 'weekly' };
+  assert.deepEqual(findHardcoreViolations(tight, tightNext), []);
+});
+
+test('주간에서 나가는 건 언제나 막는다 — 주 중간이면 이미 쓴 몫이 리필된다', () => {
+  // 주 총량·하루치가 둘 다 안 늘어도(30×7 = 210) 수요일에 바꾸면 이미 쓴 시간이 셈에서 빠진다.
+  const prev = withChange({
+    daily_limit_reset_frequency: 'weekly',
+    daily_limit_ms: 30 * 60000,
+    weekly_limit_ms: 210 * 60000
+  });
+  for (const mode of ['daily', 'by_day']) {
+    const next = { ...prev, daily_limit_reset_frequency: mode };
+    assert.ok(keysOf(findHardcoreViolations(prev, next)).includes(HARDCORE_VIOLATION.limitMode));
+  }
+});

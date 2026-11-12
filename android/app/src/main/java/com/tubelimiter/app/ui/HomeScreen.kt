@@ -93,6 +93,8 @@ private const val RING_ANIMATION_MILLIS = 600
 fun HomeScreen(
     usedMillis: Long,
     limitMillis: Long,
+    /** 주간 한도 모드면 [usedMillis]/[limitMillis]가 이번 주 누적과 주간 한도다. */
+    weekly: Boolean = false,
     blockReason: BlockReason?,
     focusEndMillis: Long?,
     focusDelayEndMillis: Long?,
@@ -137,6 +139,7 @@ fun HomeScreen(
         UsageHeroCard(
             usedMillis = usedMillis,
             limitMillis = limitMillis,
+            weekly = weekly,
             emergencyRemaining = emergencyRemaining,
             monitoringEnabled = monitoringEnabled,
             blockReason = blockReason,
@@ -269,6 +272,7 @@ private fun MonitorWarningBanner(warning: MonitorWarning, onFixPermissions: () -
 private fun UsageHeroCard(
     usedMillis: Long,
     limitMillis: Long,
+    weekly: Boolean,
     emergencyRemaining: Int,
     monitoringEnabled: Boolean,
     blockReason: BlockReason?,
@@ -308,7 +312,7 @@ private fun UsageHeroCard(
         TwoUp(
             first = {
                 StatTile(
-                    label = stringResource(R.string.home_stat_used_today),
+                    label = stringResource(if (weekly) R.string.home_stat_used_week else R.string.home_stat_used_today),
                     value = formatDuration(context, usedMillis),
                     modifier = it,
                 )

@@ -17,12 +17,13 @@ private fun locked(
     dailyLimitMinutes: Int = 30,
     byDayMinutes: List<Int> = List(7) { 30 },
     frequency: LimitFrequency = LimitFrequency.DAILY,
+    weeklyLimitMinutes: Int = 210,
     emergencyAllowance: Int = 3,
     emergencyResetFrequency: EmergencyResetFrequency = EmergencyResetFrequency.DAILY,
     scheduleWindows: List<ScheduleWindow> = emptyList(),
     hardcoreMode: Boolean = true,
 ) = Settings(
-    limit = LimitConfig(dailyLimitMinutes, byDayMinutes, frequency),
+    limit = LimitConfig(dailyLimitMinutes, byDayMinutes, weeklyLimitMinutes, frequency),
     emergencyAllowance = emergencyAllowance,
     emergencyResetFrequency = emergencyResetFrequency,
     scheduleWindows = scheduleWindows,
@@ -133,6 +134,39 @@ class HardcoreLockTest {
         )
         // 요일별 값이 내려갔으므로 BY_DAY_LIMIT도, 실제 한도가 줄었으므로 LIMIT_MODE도 걸리지 않는다.
         assertEquals(emptyList<HardcoreViolation>(), violations(previous, next))
+    }
+
+    @Test
+    fun `raising the weekly limit is refused, lowering it is not`() {
+        val previous = locked(weeklyLimitMinutes = 210, frequency = LimitFrequency.WEEKLY)
+        val up = previous.copy(limit = previous.limit.copy(weeklyLimitMinutes = 300))
+        val down = previous.copy(limit = previous.limit.copy(weeklyLimitMinutes = 120))
+        val unlimited = previous.copy(limit = previous.limit.copy(weeklyLimitMinutes = 0))
+        assertEquals(listOf(HardcoreViolation.WEEKLY_LIMIT), violations(previous, up))
+        assertEquals(listOf(HardcoreViolation.WEEKLY_LIMIT), violations(previous, unlimited))
+        assertEquals(emptyList<HardcoreViolation>(), violations(previous, down))
+    }
+
+    @Test
+    fun `switching to weekly is refused when any single day could watch more`() {
+        // 주 총량(200 < 210)은 줄지만 하루에 200분을 볼 수 있게 된다.
+        val previous = locked(dailyLimitMinutes = 30, weeklyLimitMinutes = 200)
+        val next = previous.copy(limit = previous.limit.copy(frequency = LimitFrequency.WEEKLY))
+        assertEquals(listOf(HardcoreViolation.LIMIT_MODE), violations(previous, next))
+
+        val tight = locked(dailyLimitMinutes = 30, weeklyLimitMinutes = 30)
+        val tightNext = tight.copy(limit = tight.limit.copy(frequency = LimitFrequency.WEEKLY))
+        assertEquals(emptyList<HardcoreViolation>(), violations(tight, tightNext))
+    }
+
+    @Test
+    fun `leaving weekly is always refused - mid-week it refills what was already used`() {
+        // 주 총량·하루치가 둘 다 안 늘어도(30×7 = 210) 수요일에 바꾸면 이미 쓴 시간이 셈에서 빠진다.
+        val previous = locked(dailyLimitMinutes = 30, weeklyLimitMinutes = 210, frequency = LimitFrequency.WEEKLY)
+        listOf(LimitFrequency.DAILY, LimitFrequency.BY_DAY).forEach { mode ->
+            val next = previous.copy(limit = previous.limit.copy(frequency = mode))
+            assertEquals(listOf(HardcoreViolation.LIMIT_MODE), violations(previous, next))
+        }
     }
 
     @Test

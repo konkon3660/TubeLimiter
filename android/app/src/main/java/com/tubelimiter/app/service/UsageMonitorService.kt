@@ -37,7 +37,9 @@ import com.tubelimiter.app.limit.AlarmMessage
 import com.tubelimiter.app.limit.BlockInputs
 import com.tubelimiter.app.limit.EMERGENCY_DURATION_MILLIS
 import com.tubelimiter.app.limit.EmergencyResetAction
+import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitHistoryEntry
+import com.tubelimiter.app.limit.LimitProgress
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.blockReason
 import com.tubelimiter.app.limit.computeLimitMillis
@@ -49,6 +51,7 @@ import com.tubelimiter.app.limit.emergencyResetKey
 import com.tubelimiter.app.limit.evaluateAlarms
 import com.tubelimiter.app.limit.isScheduleActive
 import com.tubelimiter.app.limit.isUnlimited
+import com.tubelimiter.app.limit.limitProgress
 import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.limit.minutesUntilNextScheduleStart
 import com.tubelimiter.app.limit.planEmergencyReset
@@ -72,6 +75,7 @@ import com.tubelimiter.app.usage.hourOfDay
 import com.tubelimiter.app.usage.lastNDates
 import com.tubelimiter.app.usage.startOfEffectiveDayMillis
 import com.tubelimiter.app.usage.watchedPackages
+import com.tubelimiter.app.usage.weekStartDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -303,7 +307,7 @@ class UsageMonitorService : Service() {
         // 대시보드가 오늘 칸을 추정치로 그리지 않게 한다. 확장의 `recordTodayLimit`이 사용시간을
         // 저장하는 자리에서 불리는 것과 같은 시점이다. 값이 그대로면 아무것도 쓰지 않는다.
         stateStore.recordLimitHistory(
-            updates = listOf(LimitHistoryEntry(todayKey, computeLimitMillis(settings.limit, today))),
+            updates = listOf(LimitHistoryEntry(todayKey, computeLimitMillis(settings.limit, today, stateBefore.usageByDate()))),
             keepKeys = retained,
         )
 
@@ -334,7 +338,7 @@ class UsageMonitorService : Service() {
 
         // Re-read after the edits above so the block decision sees current state.
         val state = stateStore.state.first()
-        val limitMillis = computeLimitMillis(settings.limit, today)
+        val limitMillis = computeLimitMillis(settings.limit, today, state.usageByDate())
 
         // Fold in what other devices on the same account have reported today (documents/BACKEND.md).
         // usage_history above stays local-only on purpose — it feeds the streak/dashboard, which
@@ -363,14 +367,15 @@ class UsageMonitorService : Service() {
             manuallyBlocked = state.manuallyBlocked,
         )
         val reason = inputs.blockReason()
+        val progress = limitProgress(settings.limit, today, effectiveUsedMillis, state.usageByDate())
 
         withContext(Dispatchers.Main) {
             if (reason != null && snapshot.inForeground) {
                 overlay.show(
                     BlockContent(
                         reason = reason,
-                        usedMillis = effectiveUsedMillis,
-                        limitMillis = limitMillis,
+                        usedMillis = progress.usedMillis,
+                        limitMillis = progress.limitMillis,
                         // 다른 기기가 쓴 몫까지 반영된 잔여 횟수 — 오버레이 문구와 실제 승인
                         // 판정(consumeEmergency)이 갈라지지 않게 같은 규칙을 쓴다.
                         emergencyRemaining = effectiveEmergencyRemaining(
@@ -385,7 +390,7 @@ class UsageMonitorService : Service() {
             }
         }
 
-        updateOngoingNotification(effectiveUsedMillis, limitMillis, reason != null)
+        updateOngoingNotification(effectiveUsedMillis, progress, reason != null)
 
         // 서버 동기화는 차단 판정이 끝난 **뒤에**, 그것도 틱 밖에서 따로 돈다. 틱 안에 있을 때는
         // 설정 pull과 사용량 RPC가 끝나야(느리면 요청마다 타임아웃까지) 차단 화면이 뜨거나 걷혔고,
@@ -480,6 +485,21 @@ class UsageMonitorService : Service() {
         val localUsesToday = state.emergencyUsesOn(todayKey)
         val total = sync.syncCurrentUsage(todayKey, localUsedMillis) ?: return
         refreshEmergencyUsesBucket(settings, today, todayKey, state, localUsesToday, total.emergencyUses)
+        refreshWeekUsageRemote(settings, today)
+    }
+
+    /**
+     * 주간 한도용으로 이번 주 앞 날짜들의 서버 사용량(모든 기기 합)을 캐시한다. 오늘 몫은 위
+     * RPC 합계가 이미 담당한다. 월요일엔 앞 날짜가 없어 빈 맵이다. 실패하면 마지막 값을 둔다 —
+     * 0으로 덮으면 다른 기기에서 본 시간이 주간 한도에서 빠진다.
+     */
+    private suspend fun refreshWeekUsageRemote(settings: Settings, today: LocalDate) {
+        if (settings.limit.frequency != LimitFrequency.WEEKLY) return
+        val weekStart = weekStartDate(today)
+        val rows = if (weekStart == today) emptyList() else sync.fetchDailyUsageSince(weekStart.toString()) ?: return
+        stateStore.recordWeekUsageRemote(
+            rows.filter { it.date < today.toString() }.associate { it.date to it.usageMs },
+        )
     }
 
     /**
@@ -553,6 +573,7 @@ class UsageMonitorService : Service() {
             settledDates = settledDates,
             today = today,
             retained = retained,
+            usageByDate = state.usageByDate(),
         )
         stateStore.recordLimitHistory(updates = limitPlan.historyUpdates, keepKeys = retained)
 
@@ -796,7 +817,9 @@ class UsageMonitorService : Service() {
 
     // --- notifications ---
 
-    private fun updateOngoingNotification(usedMillis: Long, limitMillis: Long, blocked: Boolean) {
+    /** 문구는 오늘 사용량, 남은 시간과 진행 막대는 [progress](주간 모드면 이번 주 누적) 기준. */
+    private fun updateOngoingNotification(usedMillis: Long, progress: LimitProgress, blocked: Boolean) {
+        val limitMillis = progress.limitMillis
         val text: String
         val progressPercent: Int?
         when {
@@ -815,13 +838,13 @@ class UsageMonitorService : Service() {
                 progressPercent = null
             }
             else -> {
-                val remaining = (limitMillis - usedMillis).coerceAtLeast(0L)
+                val remaining = (limitMillis - progress.usedMillis).coerceAtLeast(0L)
                 text = getString(
                     R.string.notification_ongoing_with_limit,
                     formatDuration(this, usedMillis),
                     formatDuration(this, remaining),
                 )
-                progressPercent = ((usedMillis.toFloat() / limitMillis) * 100).toInt().coerceIn(0, 100)
+                progressPercent = ((progress.usedMillis.toFloat() / limitMillis) * 100).toInt().coerceIn(0, 100)
             }
         }
         notificationManager()?.notify(NOTIFICATION_ID, ongoingNotification(text, progressPercent))

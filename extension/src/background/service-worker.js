@@ -1,5 +1,12 @@
 import { getStorage, setStorage } from '../lib/storage.js';
-import { getTodayDate, getWeekStartDate, getMonthStartDate, addDaysToDate } from '../lib/time.js';
+import {
+  getTodayDate,
+  getWeekStartDate,
+  getMonthStartDate,
+  addDaysToDate,
+  weekStartOf
+} from '../lib/time.js';
+import { mergeMillisByDate } from '../lib/historyMerge.js';
 // 백그라운드는 getCurrentUser() 대신 아래 getActiveUser()를 쓴다 — "로그아웃"과 "세션 갱신 실패"를
 // 구별해서 후자만 진단에 남기기 위해서다.
 import { supabase } from '../lib/supabaseClient.js';
@@ -115,6 +122,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   daily_limit_ms: DEFAULT_DAILY_LIMIT_MS,
   daily_limit_by_day: {},
   daily_limit_reset_frequency: 'daily',
+  // 주간 모드('weekly')의 한 주 총량. 서버 기본값과 같은 일일 기본값 7일치(0 = 한도 없음).
+  weekly_limit_ms: 7 * DEFAULT_DAILY_LIMIT_MS,
   always_block_shorts: false,
   // Shorts 전용 일일 한도(ms). 0 = 미설정 = 한도 없음 (schema.sql의 settings 절 참고).
   shorts_limit_ms: 0,
@@ -367,7 +376,22 @@ async function recordLimitHistory(updates) {
  */
 async function recordTodayLimit() {
   const today = getTodayDate();
-  await recordLimitHistory([{ date: today, limitMs: computeLimitForDate(settingsCache, today) }]);
+  await recordLimitHistory([
+    { date: today, limitMs: computeLimitForDate(settingsCache, today, await getUsageByDate()) }
+  ]);
+}
+
+/**
+ * 한도 계산(computeLimitForDate)에 넘길 날짜별 사용량: 로컬 기록과 서버의 이번 주 기록
+ * (weeklyUsageRemote, refreshWeeklyUsageRemote) 중 큰 쪽. 더하지 않는 이유는 대시보드와 같다 —
+ * 서버 행에 이 기기 몫이 이미 들어 있다.
+ */
+async function getUsageByDate() {
+  const { usage_history, weeklyUsageRemote } = await getStorage([
+    'usage_history',
+    'weeklyUsageRemote'
+  ]);
+  return mergeMillisByDate(usage_history, weeklyUsageRemote, 'usage_ms');
 }
 
 async function addShortsUsage(elapsedMs) {
@@ -653,7 +677,8 @@ async function checkDateRolloverInner() {
     limitHistoryBefore,
     settingsCache,
     plan.dates,
-    today
+    today,
+    await getUsageByDate()
   );
   await recordLimitHistory(limitUpdates);
 
@@ -877,7 +902,32 @@ async function syncUsageToSupabaseInner(force = false) {
     localEmergencyUses,
     remoteTodayUses
   );
+  await refreshWeeklyUsageRemote(user, today);
   return true;
+}
+
+// 주간 한도용으로 이번 주 앞 날짜들의 서버 사용량(모든 기기 합)을 캐시한다. 오늘 몫은 위 RPC
+// 합계가 담당한다. 실패하면 캐시를 그대로 둔다 — 비우면 다른 기기에서 본 시간이 주간 한도에서
+// 빠진다. 안드로이드 UsageMonitorService.refreshWeekUsageRemote와 같은 일.
+async function refreshWeeklyUsageRemote(user, today) {
+  if (settingsCache.daily_limit_reset_frequency !== 'weekly') return;
+  const weekStart = weekStartOf(today);
+  if (weekStart === today) {
+    await setStorage({ weeklyUsageRemote: [] });
+    return;
+  }
+  const { data, error } = await supabase
+    .from('daily_usage')
+    .select('date, usage_ms')
+    .eq('user_id', user.id)
+    .gte('date', weekStart)
+    .lt('date', today);
+  if (error) {
+    console.error('[TubeLimiter] 이번 주 사용량 조회 실패:', error);
+    await recordFailure(DiagnosticKind.SYNC_USAGE, 'weekly_select', error);
+    return;
+  }
+  await setStorage({ weeklyUsageRemote: data || [] });
 }
 
 // 남은 긴급 시청 횟수는 버킷(일/주/월) 단위인데 서버 daily_usage는 날짜별 행이라, weekly/monthly
@@ -1194,7 +1244,7 @@ async function checkUsageAndBlock() {
     await setStorage({ emergencyModeActive: false, emergencyEndTime: null });
   }
 
-  const limitMs = computeLimitForDate(settingsCache, getTodayDate());
+  const limitMs = computeLimitForDate(settingsCache, getTodayDate(), await getUsageByDate());
   const currentUsage = await getEffectiveTodayUsage(await getTodayUsage());
   // Shorts 전용 한도는 전체 한도와 독립이라 값도 따로 읽는다 (미설정이면 Infinity).
   const shortsLimitMs = computeShortsLimit(settingsCache);

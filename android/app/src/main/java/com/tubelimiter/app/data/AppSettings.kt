@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tubelimiter.app.limit.DEFAULT_LIMIT_MINUTES
+import com.tubelimiter.app.limit.DEFAULT_WEEKLY_LIMIT_MINUTES
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.LimitConfig
 import com.tubelimiter.app.limit.LimitFrequency
@@ -21,6 +22,7 @@ internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(n
 
 private val KEY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")
 private val KEY_LIMIT_BY_DAY = stringPreferencesKey("daily_limit_by_day")
+private val KEY_LIMIT_WEEKLY = intPreferencesKey("weekly_limit_minutes")
 private val KEY_LIMIT_FREQUENCY = stringPreferencesKey("daily_limit_frequency")
 private val KEY_MONITORING = booleanPreferencesKey("monitoring_enabled")
 private val KEY_EMERGENCY_ALLOWANCE = intPreferencesKey("emergency_allowance")
@@ -46,6 +48,7 @@ const val DEFAULT_EMERGENCY_ALLOWANCE = 3
 internal val SYNCED_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_LIMIT_MINUTES,
     KEY_LIMIT_BY_DAY,
+    KEY_LIMIT_WEEKLY,
     KEY_LIMIT_FREQUENCY,
     KEY_EMERGENCY_ALLOWANCE,
     KEY_EMERGENCY_RESET,
@@ -107,6 +110,7 @@ class AppSettings(private val context: Context) {
         limit = LimitConfig(
             dailyLimitMinutes = this[KEY_LIMIT_MINUTES] ?: DEFAULT_LIMIT_MINUTES,
             byDayMinutes = decodeIntList(this[KEY_LIMIT_BY_DAY], size = 7, default = DEFAULT_LIMIT_MINUTES),
+            weeklyLimitMinutes = this[KEY_LIMIT_WEEKLY] ?: DEFAULT_WEEKLY_LIMIT_MINUTES,
             frequency = this[KEY_LIMIT_FREQUENCY]?.let { name ->
                 LimitFrequency.entries.firstOrNull { it.name == name }
             } ?: LimitFrequency.DAILY,
@@ -153,6 +157,7 @@ class AppSettings(private val context: Context) {
     suspend fun replaceAll(settings: Settings) = edit { prefs ->
         prefs[KEY_LIMIT_MINUTES] = settings.limit.dailyLimitMinutes
         prefs[KEY_LIMIT_BY_DAY] = encodeIntList(settings.limit.byDayMinutes)
+        prefs[KEY_LIMIT_WEEKLY] = settings.limit.weeklyLimitMinutes
         prefs[KEY_LIMIT_FREQUENCY] = settings.limit.frequency.name
         prefs[KEY_MONITORING] = settings.monitoringEnabled
         prefs[KEY_EMERGENCY_ALLOWANCE] = settings.emergencyAllowance

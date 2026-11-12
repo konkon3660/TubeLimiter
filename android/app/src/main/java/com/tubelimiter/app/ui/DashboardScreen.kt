@@ -279,7 +279,7 @@ private fun HeatmapCard(
         // 그날 실제로 적용됐던 한도로 판정한다. 판정 규칙 자체
         // (isPerfectDay/isDaySuccess)는 스트릭과 같은 것을 그대로 쓰고, 바뀐 건
         // 넘기는 한도값뿐이다.
-        val resolved = resolveLimitForDate(limitHistory, limitConfig, date)
+        val resolved = resolveLimitForDate(limitHistory, limitConfig, date, usageHistory)
         val emergency = emergencyHistory[key]
         val emergencyMillis = emergency?.millis ?: 0L
         val emergencyUses = emergency?.uses ?: 0
@@ -415,7 +415,7 @@ private fun ChartCard(
                 val used = usageHistory[date.toString()] ?: 0L
                 // 히트맵과 같은 값으로 나눈다. 여기만 현재 설정을 쓰면 같은 날이 히트맵에선
                 // 초과, 막대에선 한도 이내로 보인다.
-                val limit = resolveLimitForDate(limitHistory, limitConfig, date).limitMillis
+                val limit = resolveLimitForDate(limitHistory, limitConfig, date, usageHistory).limitMillis
                 if (isUnlimited(limit) || limit <= 0L) 0f else (used.toFloat() / limit) * 100f
             }
             // A day can blow past 100%; that's meaningful, so the scale grows to fit it
