@@ -28,6 +28,7 @@ export const BLOCK_REASON = Object.freeze({
   scheduledBlock: 'scheduledBlock',
   manualBlock: 'manualBlock',
   usageLimit: 'usageLimit',
+  sessionLimit: 'sessionLimit',
   alwaysBlockShorts: 'alwaysBlockShorts',
   shortsLimit: 'shortsLimit'
 });
@@ -61,6 +62,7 @@ export function isShortsLimitExceeded(shortsUsedMs = 0, shortsLimitMs = Infinity
  * @param {boolean} inputs.scheduleBlockActive
  * @param {boolean} inputs.emergencyModeActive
  * @param {boolean} inputs.manuallyBlocked
+ * @param {boolean} inputs.sessionLimitReached 연속 시청 창 한도에 닿았다 (lib/sessionWindow.js)
  * @returns {{shouldBlock: boolean, reason: string, displayBlocked: boolean, trackingBlocked: boolean}}
  */
 export function resolveBlockDecision({
@@ -69,7 +71,8 @@ export function resolveBlockDecision({
   focusModeActive = false,
   scheduleBlockActive = false,
   emergencyModeActive = false,
-  manuallyBlocked = false
+  manuallyBlocked = false,
+  sessionLimitReached = false
 } = {}) {
   const usageLimitExceeded = isUsageLimitExceeded(usedMs, limitMs);
 
@@ -90,6 +93,10 @@ export function resolveBlockDecision({
   } else if (usageLimitExceeded) {
     shouldBlock = true;
     reason = BLOCK_REASON.usageLimit;
+  } else if (sessionLimitReached) {
+    // 일일 한도와 같은 급이라 긴급 시청으로는 뚫린다. 둘 다면 더 오래 가는 일일 한도를 보여준다.
+    shouldBlock = true;
+    reason = BLOCK_REASON.sessionLimit;
   }
 
   return {
@@ -103,7 +110,7 @@ export function resolveBlockDecision({
       focusModeActive ||
       scheduleBlockActive ||
       manuallyBlocked ||
-      (usageLimitExceeded && !emergencyModeActive),
+      ((usageLimitExceeded || sessionLimitReached) && !emergencyModeActive),
     // 사용시간 집계를 멈춰야 하는지는 "지금 실제로 볼 수 있는가"와 같은 질문이라 shouldBlock과
     // 같은 값이다. 예전엔 이 판정에도 displayBlocked를 썼는데, 그러면 같은 긴급 시청인데도
     // 한도 초과 위에서 쓴 시간은 집계되고 수동 차단 위에서 쓴 시간은 통째로 빠지는 비대칭이

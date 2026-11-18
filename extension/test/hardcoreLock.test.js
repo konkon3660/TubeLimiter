@@ -205,3 +205,12 @@ test('요일별 0분은 "그날 차단"이라 올리는 건 막는다', () => {
   const next = { ...prev, daily_limit_by_day: { ...prev.daily_limit_by_day, 6: 120 } };
   assert.deepEqual(keysOf(findHardcoreViolations(prev, next)), [HARDCORE_VIOLATION.byDayLimit]);
 });
+
+test('연속 시청 한도는 늘리거나 끌 수 없고, 창은 줄일 수 없다', () => {
+  const prev = withChange({ session_window_minutes: 300, session_limit_minutes: 120 });
+  const of = (patch) => keysOf(findHardcoreViolations(prev, { ...prev, ...patch }));
+  assert.deepEqual(of({ session_limit_minutes: 180 }), [HARDCORE_VIOLATION.sessionLimit]);
+  assert.deepEqual(of({ session_limit_minutes: 0 }), [HARDCORE_VIOLATION.sessionLimit]);
+  assert.deepEqual(of({ session_window_minutes: 180 }), [HARDCORE_VIOLATION.sessionWindow]);
+  assert.deepEqual(of({ session_limit_minutes: 60, session_window_minutes: 480 }), []);
+});

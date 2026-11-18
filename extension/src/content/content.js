@@ -58,7 +58,8 @@ function applyBlockOverlay(reason) {
     // Shorts 한도는 전체 한도와 별개라, 문구도 "Shorts만 막혔다"는 걸 분명히 알려야 한다 —
     // 안 그러면 일반 영상은 멀쩡히 되는데 왜 여기만 막히는지 알 수 없다.
     shortsLimit: 'block_reason_shorts_limit',
-    usageLimit: 'block_reason_usage_limit'
+    usageLimit: 'block_reason_usage_limit',
+    sessionLimit: 'block_reason_session_limit'
   };
   const message = t(messageKeys[reason] || 'block_reason_default');
 

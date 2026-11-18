@@ -178,6 +178,26 @@ class HardcoreLockTest {
     }
 
     @Test
+    fun `the session limit can only get stricter`() {
+        val previous = Settings(sessionWindowMinutes = 300, sessionLimitMinutes = 120, hardcoreMode = true)
+        assertEquals(
+            listOf(HardcoreViolation.SESSION_LIMIT),
+            violations(previous, previous.copy(sessionLimitMinutes = 180)),
+        )
+        // 0 = 끔이라 가장 느슨하다.
+        assertEquals(listOf(HardcoreViolation.SESSION_LIMIT), violations(previous, previous.copy(sessionLimitMinutes = 0)))
+        // 창이 짧으면 더 자주 리셋된다.
+        assertEquals(
+            listOf(HardcoreViolation.SESSION_WINDOW),
+            violations(previous, previous.copy(sessionWindowMinutes = 180)),
+        )
+        assertEquals(
+            emptyList<HardcoreViolation>(),
+            violations(previous, previous.copy(sessionLimitMinutes = 60, sessionWindowMinutes = 480)),
+        )
+    }
+
+    @Test
     fun `raising the emergency allowance is refused, lowering it is not`() {
         val previous = locked(emergencyAllowance = 3)
         assertEquals(

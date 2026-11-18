@@ -20,6 +20,7 @@ import com.tubelimiter.app.limit.messageRes
 import com.tubelimiter.app.usage.DurationParts
 import com.tubelimiter.app.usage.durationParts
 import com.tubelimiter.app.usage.format
+import com.tubelimiter.app.usage.formatClockTime
 
 private const val TAG = "BlockOverlay"
 
@@ -28,10 +29,12 @@ data class BlockContent(
     val usedMillis: Long,
     val limitMillis: Long,
     val emergencyRemaining: Int,
+    /** 연속 시청 창이 닫히는 시각. [BlockReason.SESSION_LIMIT]일 때 "몇 시에 다시 열려요"에 쓴다. */
+    val sessionEndsAtMillis: Long? = null,
 )
 
 /** Which of the overlay's second lines applies. */
-internal enum class BlockSubtitle { USED_ONLY, USED_OF_LIMIT, FOCUS_MODE, SCHEDULED, MANUAL }
+internal enum class BlockSubtitle { USED_ONLY, USED_OF_LIMIT, FOCUS_MODE, SCHEDULED, MANUAL, SESSION }
 
 /**
  * Everything the overlay actually draws, as identities rather than as text: string resources
@@ -49,12 +52,23 @@ internal data class BlockRender(
     val limit: DurationParts?,
     /** Remaining emergency passes, or null when no emergency button is offered at all. */
     val emergencyRemaining: Int?,
+    /** 연속 시청 창이 다시 열리는 "HH:mm" — [BlockSubtitle.SESSION]에서만. */
+    val reopensAt: String? = null,
 )
 
 internal fun BlockContent.render(): BlockRender = when (reason) {
     BlockReason.FOCUS_MODE -> reasonOnly(BlockSubtitle.FOCUS_MODE)
     BlockReason.SCHEDULED -> reasonOnly(BlockSubtitle.SCHEDULED)
     BlockReason.MANUAL -> reasonOnly(BlockSubtitle.MANUAL)
+    // 일일 한도와 같은 급이라 긴급 시청 버튼도 같이 띄운다.
+    BlockReason.SESSION_LIMIT -> BlockRender(
+        reason = reason,
+        subtitle = BlockSubtitle.SESSION,
+        used = null,
+        limit = null,
+        emergencyRemaining = emergencyRemaining.takeIf { it > 0 },
+        reopensAt = sessionEndsAtMillis?.let { formatClockTime(it) },
+    )
     BlockReason.USAGE_LIMIT -> {
         val unlimited = isUnlimited(limitMillis)
         BlockRender(
@@ -88,6 +102,7 @@ private fun BlockRender.subtitleText(context: Context): String = when (subtitle)
     BlockSubtitle.FOCUS_MODE -> context.getString(R.string.block_overlay_focus_mode)
     BlockSubtitle.SCHEDULED -> context.getString(R.string.block_overlay_scheduled)
     BlockSubtitle.MANUAL -> context.getString(R.string.block_overlay_manual)
+    BlockSubtitle.SESSION -> context.getString(R.string.block_overlay_session, reopensAt.orEmpty())
 }
 
 private fun BlockRender.emergencyLabel(context: Context): String? = emergencyRemaining?.let { left ->

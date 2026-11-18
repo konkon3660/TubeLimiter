@@ -49,6 +49,8 @@ enum class HardcoreViolation(
     BY_DAY_LIMIT("daily_limit_by_day"),
     LIMIT_MODE("daily_limit_reset_frequency"),
     WEEKLY_LIMIT("weekly_limit_ms"),
+    SESSION_LIMIT("session_limit_minutes"),
+    SESSION_WINDOW("session_window_minutes"),
     EMERGENCY("emergency_config"),
     SCHEDULE("scheduled_blocks"),
 }
@@ -167,6 +169,13 @@ fun findHardcoreViolations(previous: Settings, next: Settings): List<HardcoreVio
         after == null || scheduleWeight(after) < scheduleWeight(before)
     }
     if (scheduleWeakened) violations += HardcoreViolation.SCHEDULE
+
+    // 연속 시청: 창 안 한도를 올리거나 끄는 것(0 = 꺼짐이라 가장 느슨하다), 창을 짧게 해 더 자주
+    // 리셋되게 하는 것이 약화다.
+    if (limitValue(next.sessionLimitMinutes) > limitValue(previous.sessionLimitMinutes)) {
+        violations += HardcoreViolation.SESSION_LIMIT
+    }
+    if (next.sessionWindowMinutes < previous.sessionWindowMinutes) violations += HardcoreViolation.SESSION_WINDOW
 
     return violations
 }

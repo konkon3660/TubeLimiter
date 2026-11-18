@@ -39,7 +39,7 @@ fun emergencyOverlapMillis(fromMillis: Long, toMillis: Long, grantedAtMillis: Lo
     return (end - start).coerceAtLeast(0L)
 }
 
-enum class BlockReason { FOCUS_MODE, SCHEDULED, MANUAL, USAGE_LIMIT }
+enum class BlockReason { FOCUS_MODE, SCHEDULED, MANUAL, USAGE_LIMIT, SESSION_LIMIT }
 
 enum class EmergencyResetFrequency { DAILY, WEEKLY, MONTHLY }
 
@@ -50,6 +50,8 @@ data class BlockInputs(
     val focusModeActive: Boolean = false,
     val scheduleBlockActive: Boolean = false,
     val manuallyBlocked: Boolean = false,
+    /** 연속 시청 창 안에서 본 시간이 창 한도에 닿았다 — [limitReached]. */
+    val sessionLimitReached: Boolean = false,
 )
 
 /**
@@ -64,6 +66,8 @@ fun BlockInputs.blockReason(): BlockReason? = when {
     emergencyActive -> null
     manuallyBlocked -> BlockReason.MANUAL
     !isUnlimited(limitMillis) && usedMillis >= limitMillis -> BlockReason.USAGE_LIMIT
+    // 일일 한도와 같은 급이라 긴급 시청으로는 뚫린다. 둘 다면 더 오래 가는 일일 한도를 보여준다.
+    sessionLimitReached -> BlockReason.SESSION_LIMIT
     else -> null
 }
 
@@ -77,6 +81,7 @@ fun BlockReason.messageRes(): Int = when (this) {
     BlockReason.SCHEDULED -> R.string.block_reason_scheduled
     BlockReason.MANUAL -> R.string.block_reason_manual
     BlockReason.USAGE_LIMIT -> R.string.block_reason_usage_limit
+    BlockReason.SESSION_LIMIT -> R.string.block_reason_session_limit
 }
 
 /**

@@ -839,5 +839,26 @@
   "options_limit_boost_hint": {
     "message": "A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit stays."
   },
-  "popup_limit_boosted": { "message": "Raised for today only · back to normal at 4 AM" }
+  "options_section_session": { "message": "🔁 Session limit" },
+  "options_session_limit_label": { "message": "Watch time per window (minutes, 0 = off)" },
+  "options_session_window_label": { "message": "Window" },
+  "options_session_window_2h": { "message": "2 hours" },
+  "options_session_window_3h": { "message": "3 hours" },
+  "options_session_window_5h": { "message": "5 hours" },
+  "options_session_hint": {
+    "message": "How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted in this browser only."
+  },
+  "options_hardcore_violation_session_limit": {
+    "message": "raising or turning off the session limit"
+  },
+  "options_hardcore_violation_session_window": { "message": "shortening the session window" },
+  "popup_stat_session": { "message": "This session" },
+  "popup_session_open": {
+    "message": "$1 / $2 · resets $3",
+    "description": "$1: watched in this window, $2: window limit, $3: HH:mm when it resets."
+  },
+  "popup_limit_boosted": { "message": "Raised for today only · back to normal at 4 AM" },
+  "block_reason_session_limit": {
+    "message": "You've used up this watch session, so YouTube is paused until the window ends."
+  }
 }

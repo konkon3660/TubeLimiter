@@ -13,6 +13,7 @@ import { staleSyncWarning, StaleSyncReason } from '../lib/syncDiagnostics.js';
 import { readDiagnostics } from '../lib/diagnosticsStore.js';
 import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
 import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
+import { DEFAULT_SESSION_WINDOW_MINUTES, sessionWindowEnd } from '../lib/sessionWindow.js';
 
 // HTML의 고정 문구부터 채우고 시작한다. 아래 렌더가 같은 엘리먼트를 다시 덮어쓰는 곳도 있지만,
 // 그 전에 한 번 채워둬야 네트워크를 기다리는 동안 라벨이 비어 보이지 않는다.
@@ -201,7 +202,7 @@ async function renderLocal() {
   }
 
   const [
-    { usage_history, weeklyUsageRemote },
+    { usage_history, weeklyUsageRemote, sessionWindow },
     { usage_history_shorts },
     { settingsCache },
     { emergency_uses_today },
@@ -210,7 +211,7 @@ async function renderLocal() {
     dailySync,
     emergencyBucket
   ] = await Promise.all([
-    getStorage(['usage_history', 'weeklyUsageRemote']),
+    getStorage(['usage_history', 'weeklyUsageRemote', 'sessionWindow']),
     getStorage(['usage_history_shorts']),
     getStorage(['settingsCache']),
     getStorage(['emergency_uses_today']),
@@ -266,6 +267,22 @@ async function renderLocal() {
   document.getElementById('usageTime').textContent = formatMinutes(shownUsage);
   document.getElementById('boostNote').style.display =
     settingsCache?.limit_boost_date === today ? '' : 'none';
+  // 연속 시청 창(이 브라우저 몫). 꺼져 있으면 줄 자체를 숨긴다.
+  const sessionLimitMs = (settingsCache?.session_limit_minutes || 0) * 60000;
+  document.getElementById('sessionRow').style.display = sessionLimitMs > 0 ? '' : 'none';
+  if (sessionLimitMs > 0) {
+    const windowMinutes = settingsCache?.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
+    const end = sessionWindow ? sessionWindowEnd(sessionWindow, windowMinutes) : 0;
+    const endAt = new Date(end);
+    document.getElementById('sessionUsage').textContent =
+      Date.now() < end
+        ? t('popup_session_open', [
+            formatMinutes(sessionWindow.usedMs),
+            formatMinutes(sessionLimitMs),
+            formatMinuteOfDay(endAt.getHours() * 60 + endAt.getMinutes())
+          ])
+        : t('popup_usage_of_limit', [formatMinutes(0), formatMinutes(sessionLimitMs)]);
+  }
   document.getElementById('untilBlock').textContent = Number.isFinite(remaining)
     ? formatCountdown(remaining)
     : t('common_unlimited');

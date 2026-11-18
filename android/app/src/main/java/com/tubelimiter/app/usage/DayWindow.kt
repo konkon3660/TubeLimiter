@@ -6,6 +6,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * The day rolls over at 04:00, not midnight — watching at 01:00 counts toward the
@@ -38,6 +39,10 @@ fun hourOfDay(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
 
 /** Monday-based, matching the extension. */
 fun weekStartDate(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
+
+/** 벽시계 "HH:mm". 연속 시청 창이 언제 다시 열리는지 보여줄 때 쓴다. */
+fun formatClockTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(millis).atZone(zone))
 
 fun monthStartDate(date: LocalDate): LocalDate = date.withDayOfMonth(1)
 

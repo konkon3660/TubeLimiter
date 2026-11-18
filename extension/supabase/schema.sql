@@ -33,6 +33,10 @@ create table if not exists settings (
   -- 원래 한도로 되돌리고 둘 다 null로 만든다. null = 지금 한도가 영구값.
   limit_boost_date date,
   limit_base jsonb,
+  -- 연속 시청 제한(Claude식 시간 창): 보기 시작한 순간부터 session_window_minutes 동안
+  -- session_limit_minutes까지. 0 = 꺼짐. 창 상태는 기기별 로컬 값이라 서버에 없다.
+  session_window_minutes integer not null default 300,
+  session_limit_minutes integer not null default 0,
   always_block_shorts boolean not null default false,
   -- Shorts 전용 일일 한도(ms). 전체 한도(daily_limit_ms)와 독립이라 "전체는 2시간, Shorts는
   -- 10분"처럼 따로 걸 수 있다. 0 = 미설정 = Shorts 한도 없음 (daily_limit_ms의 0과 같은 컨벤션).
@@ -70,9 +74,12 @@ alter table settings add column if not exists shorts_limit_ms bigint not null de
 -- 주간 시청 한도(daily_limit_reset_frequency = 'weekly'일 때만 쓰인다). 그날 한도는 "주간 한도 −
 -- 이번 주 앞 날짜들의 daily_usage 합"이다 — 확장 lib/limits.js, 안드로이드 limit/LimitRules.kt.
 alter table settings add column if not exists weekly_limit_ms bigint not null default 12600000;
--- 오늘만 올린 한도(lib/limitBoost.js, limit/LimitBoost.kt).
+-- 오늘만 올린 한도(lib/limitBoost.js, limit/LimitBoost.kt)와 연속 시청 제한(lib/sessionWindow.js,
+-- limit/SessionWindow.kt).
 alter table settings add column if not exists limit_boost_date date;
 alter table settings add column if not exists limit_base jsonb;
+alter table settings add column if not exists session_window_minutes integer not null default 300;
+alter table settings add column if not exists session_limit_minutes integer not null default 0;
 
 create table if not exists streaks (
   user_id uuid primary key references auth.users(id) on delete cascade,

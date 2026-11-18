@@ -40,6 +40,8 @@ data class RemoteSettings(
     @SerialName("weekly_limit_ms") val weeklyLimitMs: Long? = null,
     @SerialName("limit_boost_date") val limitBoostDate: String? = null,
     @SerialName("limit_base") val limitBase: JsonObject? = null,
+    @SerialName("session_window_minutes") val sessionWindowMinutes: Int? = null,
+    @SerialName("session_limit_minutes") val sessionLimitMinutes: Int? = null,
     @SerialName("emergency_config") val emergencyConfig: JsonObject? = null,
     @SerialName("alarm_interval_minutes") val alarmIntervalMinutes: Int? = null,
     @SerialName("alarm_milestones_enabled") val alarmMilestonesEnabled: Boolean? = null,
@@ -117,6 +119,8 @@ object SettingsColumn {
     const val WEEKLY_LIMIT_MS = "weekly_limit_ms"
     const val LIMIT_BOOST_DATE = "limit_boost_date"
     const val LIMIT_BASE = "limit_base"
+    const val SESSION_WINDOW_MINUTES = "session_window_minutes"
+    const val SESSION_LIMIT_MINUTES = "session_limit_minutes"
     const val EMERGENCY_CONFIG = "emergency_config"
     const val ALARM_INTERVAL_MINUTES = "alarm_interval_minutes"
     const val ALARM_MILESTONES_ENABLED = "alarm_milestones_enabled"
@@ -132,6 +136,8 @@ val SETTINGS_COLUMNS = listOf(
     SettingsColumn.WEEKLY_LIMIT_MS,
     SettingsColumn.LIMIT_BOOST_DATE,
     SettingsColumn.LIMIT_BASE,
+    SettingsColumn.SESSION_WINDOW_MINUTES,
+    SettingsColumn.SESSION_LIMIT_MINUTES,
     SettingsColumn.EMERGENCY_CONFIG,
     SettingsColumn.ALARM_INTERVAL_MINUTES,
     SettingsColumn.ALARM_MILESTONES_ENABLED,
@@ -165,6 +171,8 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
     // 같은 이유). 날짜는 Postgres date 그대로 "YYYY-MM-DD"로 온다.
     limitBoostDate = limitBoostDate,
     limitBase = limitBoostDate?.let { limitBase?.let { decodeLimitColumns(it, local.limit) } },
+    sessionWindowMinutes = sessionWindowMinutes ?: local.sessionWindowMinutes,
+    sessionLimitMinutes = sessionLimitMinutes ?: local.sessionLimitMinutes,
     monitoringEnabled = local.monitoringEnabled,
     emergencyAllowance = emergencyConfig?.get("dailyUses")?.jsonPrimitive?.intOrNull
         ?: local.emergencyAllowance,
@@ -202,6 +210,8 @@ fun Settings.toRemoteJson(userId: String, columns: Set<String>? = null): JsonObj
         encodeLimitColumns(limit).forEach { (column, value) -> put(column, value) }
         putNullable(SettingsColumn.LIMIT_BOOST_DATE, limitBoostDate?.takeIf { limitBase != null })
         put(SettingsColumn.LIMIT_BASE, limitBase?.takeIf { limitBoostDate != null }?.let(::encodeLimitColumns) ?: JsonNull)
+        put(SettingsColumn.SESSION_WINDOW_MINUTES, sessionWindowMinutes)
+        put(SettingsColumn.SESSION_LIMIT_MINUTES, sessionLimitMinutes)
         put(
             SettingsColumn.EMERGENCY_CONFIG,
             buildJsonObject {
@@ -239,6 +249,8 @@ fun changedSettingsColumns(previous: Settings, next: Settings): Set<String> = bu
         add(SettingsColumn.LIMIT_BOOST_DATE)
         add(SettingsColumn.LIMIT_BASE)
     }
+    if (previous.sessionWindowMinutes != next.sessionWindowMinutes) add(SettingsColumn.SESSION_WINDOW_MINUTES)
+    if (previous.sessionLimitMinutes != next.sessionLimitMinutes) add(SettingsColumn.SESSION_LIMIT_MINUTES)
     // 두 값이 한 jsonb 컬럼에 같이 들어가므로 하나만 바뀌어도 컬럼 전체가 달라진 것이다.
     if (previous.emergencyAllowance != next.emergencyAllowance ||
         previous.emergencyResetFrequency != next.emergencyResetFrequency
@@ -277,6 +289,12 @@ fun Settings.withColumnsFrom(source: Settings, columns: Set<String>): Settings {
     }
     if (SettingsColumn.LIMIT_BOOST_DATE in columns || SettingsColumn.LIMIT_BASE in columns) {
         result = result.copy(limitBoostDate = source.limitBoostDate, limitBase = source.limitBase)
+    }
+    if (SettingsColumn.SESSION_WINDOW_MINUTES in columns) {
+        result = result.copy(sessionWindowMinutes = source.sessionWindowMinutes)
+    }
+    if (SettingsColumn.SESSION_LIMIT_MINUTES in columns) {
+        result = result.copy(sessionLimitMinutes = source.sessionLimitMinutes)
     }
     // 두 값이 한 jsonb 컬럼에 같이 들어간다(changedSettingsColumns의 같은 자리 참고).
     if (SettingsColumn.EMERGENCY_CONFIG in columns) {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tubelimiter.app.limit.DEFAULT_LIMIT_MINUTES
+import com.tubelimiter.app.limit.DEFAULT_SESSION_WINDOW_MINUTES
 import com.tubelimiter.app.limit.DEFAULT_WEEKLY_LIMIT_MINUTES
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.LimitConfig
@@ -25,6 +26,8 @@ private val KEY_LIMIT_BY_DAY = stringPreferencesKey("daily_limit_by_day")
 private val KEY_LIMIT_WEEKLY = intPreferencesKey("weekly_limit_minutes")
 private val KEY_LIMIT_BOOST_DATE = stringPreferencesKey("limit_boost_date")
 private val KEY_LIMIT_BASE = stringPreferencesKey("limit_base")
+private val KEY_SESSION_WINDOW = intPreferencesKey("session_window_minutes")
+private val KEY_SESSION_LIMIT = intPreferencesKey("session_limit_minutes")
 private val KEY_LIMIT_FREQUENCY = stringPreferencesKey("daily_limit_frequency")
 private val KEY_MONITORING = booleanPreferencesKey("monitoring_enabled")
 private val KEY_EMERGENCY_ALLOWANCE = intPreferencesKey("emergency_allowance")
@@ -54,6 +57,8 @@ internal val SYNCED_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_LIMIT_FREQUENCY,
     KEY_LIMIT_BOOST_DATE,
     KEY_LIMIT_BASE,
+    KEY_SESSION_WINDOW,
+    KEY_SESSION_LIMIT,
     KEY_EMERGENCY_ALLOWANCE,
     KEY_EMERGENCY_RESET,
     KEY_ALARM_INTERVAL,
@@ -90,6 +95,10 @@ data class Settings(
     val limitBoostDate: String? = null,
     /** [limitBoostDate]가 지나면 돌아갈 원래 한도. */
     val limitBase: LimitConfig? = null,
+    /** 연속 시청 창 길이(분) — [com.tubelimiter.app.limit.SessionWindow]. */
+    val sessionWindowMinutes: Int = DEFAULT_SESSION_WINDOW_MINUTES,
+    /** 창 하나에서 볼 수 있는 분. 0 이하 = 연속 시청 제한 꺼짐. */
+    val sessionLimitMinutes: Int = 0,
     val monitoringEnabled: Boolean = true,
     val emergencyAllowance: Int = DEFAULT_EMERGENCY_ALLOWANCE,
     val emergencyResetFrequency: EmergencyResetFrequency = EmergencyResetFrequency.DAILY,
@@ -128,6 +137,8 @@ class AppSettings(private val context: Context) {
         ),
         limitBoostDate = this[KEY_LIMIT_BOOST_DATE],
         limitBase = decodeLimitConfig(this[KEY_LIMIT_BASE]),
+        sessionWindowMinutes = this[KEY_SESSION_WINDOW] ?: DEFAULT_SESSION_WINDOW_MINUTES,
+        sessionLimitMinutes = this[KEY_SESSION_LIMIT] ?: 0,
         monitoringEnabled = this[KEY_MONITORING] ?: true,
         emergencyAllowance = this[KEY_EMERGENCY_ALLOWANCE] ?: DEFAULT_EMERGENCY_ALLOWANCE,
         emergencyResetFrequency = this[KEY_EMERGENCY_RESET]?.let { name ->
@@ -180,6 +191,8 @@ class AppSettings(private val context: Context) {
             prefs[KEY_LIMIT_BOOST_DATE] = boostDate
             prefs[KEY_LIMIT_BASE] = encodeLimitConfig(base)
         }
+        prefs[KEY_SESSION_WINDOW] = settings.sessionWindowMinutes
+        prefs[KEY_SESSION_LIMIT] = settings.sessionLimitMinutes
         prefs[KEY_LIMIT_FREQUENCY] = settings.limit.frequency.name
         prefs[KEY_MONITORING] = settings.monitoringEnabled
         prefs[KEY_EMERGENCY_ALLOWANCE] = settings.emergencyAllowance

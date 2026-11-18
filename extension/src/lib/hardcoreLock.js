@@ -24,6 +24,8 @@ export const HARDCORE_VIOLATION = Object.freeze({
   byDayLimit: 'options_hardcore_violation_by_day_limit',
   weeklyLimit: 'options_hardcore_violation_weekly_limit',
   limitMode: 'options_hardcore_violation_limit_mode',
+  sessionLimit: 'options_hardcore_violation_session_limit',
+  sessionWindow: 'options_hardcore_violation_session_window',
   shortsLimit: 'options_hardcore_violation_shorts_limit',
   whitelist: 'options_hardcore_violation_whitelist',
   emergencyUses: 'options_hardcore_violation_emergency',
@@ -205,6 +207,15 @@ export function findHardcoreViolations(previous, next) {
   const nextReset = RESET_LOOSENESS[draft.emergency_config?.resetFrequency];
   if (prevReset != null && nextReset != null && nextReset > prevReset) {
     add('emergency_config', HARDCORE_VIOLATION.emergencyUses);
+  }
+
+  // 연속 시청: 창 안 한도를 올리거나 끄는 것(0 = 꺼짐이라 가장 느슨하다), 창을 짧게 해 더 자주
+  // 리셋되게 하는 것이 약화다.
+  if (minutesValue(draft.session_limit_minutes) > minutesValue(prev.session_limit_minutes)) {
+    add('session_limit_minutes', HARDCORE_VIOLATION.sessionLimit);
+  }
+  if (Number(draft.session_window_minutes) < Number(prev.session_window_minutes)) {
+    add('session_window_minutes', HARDCORE_VIOLATION.sessionWindow);
   }
 
   // Shorts 항상 차단: 켜져 있던 걸 끄는 것만 금지.

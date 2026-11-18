@@ -38,6 +38,7 @@ import {
 import { applyI18n, t, tCount } from '../lib/i18n.js';
 import { getTodayDate } from '../lib/time.js';
 import { revertExpiredBoost } from '../lib/limitBoost.js';
+import { DEFAULT_SESSION_WINDOW_MINUTES } from '../lib/sessionWindow.js';
 
 applyI18n();
 
@@ -69,6 +70,8 @@ const DEFAULT_FORM_SETTINGS = Object.freeze({
   weekly_limit_ms: 210 * 60000,
   limit_boost_date: null,
   limit_base: null,
+  session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
+  session_limit_minutes: 0,
   shorts_limit_ms: 0,
   always_block_shorts: false,
   whitelist: [],
@@ -123,6 +126,8 @@ function applyLimitLockState(locked) {
   limitModeSelect.disabled = locked;
   document.getElementById('dailyLimitInput').disabled = locked;
   document.getElementById('weeklyLimitInput').disabled = locked;
+  document.getElementById('sessionLimitInput').disabled = locked;
+  document.getElementById('sessionWindowSelect').disabled = locked;
   // Shorts 한도도 같은 잠금에 걸린다. 여기서 빠뜨리면 하드코어 모드 중에 Shorts 한도만
   // 늘려서 커밋먼트를 우회할 수 있는 구멍이 된다 (전체 한도만 잠그는 건 반쪽짜리 잠금).
   document.getElementById('shortsLimitInput').disabled = locked;
@@ -616,6 +621,10 @@ function fillForm(loaded) {
   // 컬럼이 생기기 전 행이면 undefined로 내려온다 — 0(한도 없음)이 아니라 기본값을 보여준다.
   document.getElementById('weeklyLimitInput').value =
     settings.weekly_limit_ms == null ? 210 : settings.weekly_limit_ms / 60000;
+  document.getElementById('sessionLimitInput').value = settings.session_limit_minutes ?? 0;
+  document.getElementById('sessionWindowSelect').value = String(
+    settings.session_window_minutes ?? DEFAULT_SESSION_WINDOW_MINUTES
+  );
 
   document.getElementById('dailyLimitInput').value = settings.daily_limit_ms
     ? settings.daily_limit_ms / 60000
@@ -668,6 +677,11 @@ function collectSettings() {
     daily_limit_reset_frequency: limitModeSelect.value,
     weekly_limit_ms:
       Math.max(0, Number(document.getElementById('weeklyLimitInput').value) || 0) * 60000,
+    session_limit_minutes: Math.max(
+      0,
+      Math.floor(Number(document.getElementById('sessionLimitInput').value) || 0)
+    ),
+    session_window_minutes: Number(document.getElementById('sessionWindowSelect').value),
     daily_limit_ms: Number(document.getElementById('dailyLimitInput').value) * 60000,
     daily_limit_by_day: dailyLimitByDay,
     // 입력이 비어 있으면 Number('')가 NaN이라 bigint 컬럼 upsert가 통째로 실패한다 — 0(제한 없음)으로 접는다.

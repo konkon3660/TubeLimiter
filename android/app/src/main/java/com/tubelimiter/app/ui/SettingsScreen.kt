@@ -69,6 +69,8 @@ import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.HardcoreViolation
 import com.tubelimiter.app.limit.LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.LimitFrequency
+import com.tubelimiter.app.limit.SESSION_LIMIT_PRESETS_MINUTES
+import com.tubelimiter.app.limit.SESSION_WINDOW_PRESETS_MINUTES
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
 import com.tubelimiter.app.limit.WEEKLY_LIMIT_PRESETS_MINUTES
@@ -116,6 +118,8 @@ fun SettingsScreen(
     onDailyLimitChange: (Int) -> Unit,
     onByDayChange: (Int, Int) -> Unit,
     onWeeklyLimitChange: (Int) -> Unit,
+    onSessionWindowChange: (Int) -> Unit,
+    onSessionLimitChange: (Int) -> Unit,
     onFrequencyChange: (LimitFrequency) -> Unit,
     onEmergencyAllowanceChange: (Int) -> Unit,
     onEmergencyResetChange: (EmergencyResetFrequency) -> Unit,
@@ -243,6 +247,33 @@ fun SettingsScreen(
                 }
             }
             HelperText(stringResource(R.string.settings_limit_boost_hint))
+        }
+
+        SectionCard(title = stringResource(R.string.settings_session)) {
+            HelperText(stringResource(R.string.settings_session_intro))
+            SubHeading(stringResource(R.string.settings_session_limit))
+            ChipGroup(
+                options = withCurrent(listOf(0) + SESSION_LIMIT_PRESETS_MINUTES, settings.sessionLimitMinutes),
+                selected = settings.sessionLimitMinutes,
+                label = {
+                    if (it <= 0) stringResource(R.string.settings_session_off) else formatDuration(context, minutesToMillis(it))
+                },
+                onSelect = onSessionLimitChange,
+            )
+            NumberEntryField(
+                label = stringResource(R.string.settings_minutes_entry_session),
+                value = settings.sessionLimitMinutes,
+                minValue = 0,
+                onCommit = onSessionLimitChange,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SubHeading(stringResource(R.string.settings_session_window))
+            ChipGroup(
+                options = withCurrent(SESSION_WINDOW_PRESETS_MINUTES, settings.sessionWindowMinutes),
+                selected = settings.sessionWindowMinutes,
+                label = { formatDuration(context, minutesToMillis(it)) },
+                onSelect = onSessionWindowChange,
+            )
         }
 
         SectionCard(title = stringResource(R.string.settings_emergency)) {
@@ -740,6 +771,8 @@ private fun hardcoreViolationLabelRes(violation: HardcoreViolation): Int = when 
     HardcoreViolation.BY_DAY_LIMIT -> R.string.settings_hardcore_violation_by_day_limit
     HardcoreViolation.LIMIT_MODE -> R.string.settings_hardcore_violation_limit_mode
     HardcoreViolation.WEEKLY_LIMIT -> R.string.settings_hardcore_violation_weekly_limit
+    HardcoreViolation.SESSION_LIMIT -> R.string.settings_hardcore_violation_session_limit
+    HardcoreViolation.SESSION_WINDOW -> R.string.settings_hardcore_violation_session_window
     HardcoreViolation.EMERGENCY -> R.string.settings_hardcore_violation_emergency
     HardcoreViolation.SCHEDULE -> R.string.settings_hardcore_violation_schedule
 }
@@ -970,6 +1003,8 @@ private fun SettingsScreenPreview() {
             onDailyLimitChange = {},
             onByDayChange = { _, _ -> },
             onWeeklyLimitChange = {},
+            onSessionWindowChange = {},
+            onSessionLimitChange = {},
             onFrequencyChange = {},
             onEmergencyAllowanceChange = {},
             onEmergencyResetChange = {},

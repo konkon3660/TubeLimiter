@@ -41,6 +41,7 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitHistoryEntry
 import com.tubelimiter.app.limit.LimitProgress
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.advanceSessionWindow
 import com.tubelimiter.app.limit.blockReason
 import com.tubelimiter.app.limit.computeLimitMillis
 import com.tubelimiter.app.limit.effectiveEmergencyRemaining
@@ -48,10 +49,12 @@ import com.tubelimiter.app.limit.emergencyBucketDateKeys
 import com.tubelimiter.app.limit.emergencyGrantCooldownRemainingMillis
 import com.tubelimiter.app.limit.emergencyOverlapMillis
 import com.tubelimiter.app.limit.emergencyResetKey
+import com.tubelimiter.app.limit.endMillis
 import com.tubelimiter.app.limit.evaluateAlarms
 import com.tubelimiter.app.limit.isScheduleActive
 import com.tubelimiter.app.limit.isUnlimited
 import com.tubelimiter.app.limit.limitProgress
+import com.tubelimiter.app.limit.limitReached
 import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.limit.minutesUntilNextScheduleStart
 import com.tubelimiter.app.limit.planEmergencyReset
@@ -338,6 +341,10 @@ class UsageMonitorService : Service() {
         }
         lastUsageTickAt = now
 
+        // 연속 시청 창은 이 기기에서 본 시간만 센다(다른 기기 몫은 일일·주간 한도가 맡는다).
+        val session = advanceSessionWindow(stateBefore.sessionWindow, now, hourlyDelta, settings.sessionWindowMinutes)
+        if (session != stateBefore.sessionWindow) stateStore.saveSessionWindow(session)
+
         settleFinishedDays(settings, today, retained)
         releaseHardcoreIfCooledDown(settings, now)
         resetEmergencyAllowanceIfDue(settings, today)
@@ -374,6 +381,7 @@ class UsageMonitorService : Service() {
             focusModeActive = state.focusActiveAt(now),
             scheduleBlockActive = scheduleWindow != null,
             manuallyBlocked = state.manuallyBlocked,
+            sessionLimitReached = session.limitReached(now, settings.sessionWindowMinutes, settings.sessionLimitMinutes),
         )
         val reason = inputs.blockReason()
         val progress = limitProgress(settings.limit, today, effectiveUsedMillis, state.usageByDate())
@@ -392,6 +400,7 @@ class UsageMonitorService : Service() {
                             settings.emergencyAllowance,
                             state.cachedOtherDeviceEmergencyUses(),
                         ),
+                        sessionEndsAtMillis = session?.endMillis(settings.sessionWindowMinutes),
                     ),
                 ) { grantEmergency() }
             } else {

@@ -900,5 +900,24 @@
   "options_limit_boost_hint": {
     "message": "올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 그대로 유지돼요."
   },
-  "popup_limit_boosted": { "message": "오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요" }
+  "options_section_session": { "message": "🔁 연속 시청 제한" },
+  "options_session_limit_label": { "message": "한 번에 볼 수 있는 시간(분, 0=끔)" },
+  "options_session_window_label": { "message": "시간 창" },
+  "options_session_window_2h": { "message": "2시간" },
+  "options_session_window_3h": { "message": "3시간" },
+  "options_session_window_5h": { "message": "5시간" },
+  "options_session_hint": {
+    "message": "보기 시작한 순간부터 정한 시간 동안 볼 수 있는 양이에요. 다 쓰면 그 시간이 끝날 때까지 막혀요. 일일·주간 한도와 따로 걸리고, 이 브라우저에서 본 시간만 셉니다."
+  },
+  "options_hardcore_violation_session_limit": { "message": "연속 시청 한도 늘리기·끄기" },
+  "options_hardcore_violation_session_window": { "message": "연속 시청 시간 창 줄이기" },
+  "popup_stat_session": { "message": "연속 시청" },
+  "popup_session_open": {
+    "message": "$1 / $2 · $3 리셋",
+    "description": "$1: watched in this window, $2: window limit, $3: HH:mm when it resets."
+  },
+  "popup_limit_boosted": { "message": "오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요" },
+  "block_reason_session_limit": {
+    "message": "연속 시청 한도를 다 써서 유튜브 시청이 잠시 제한되었습니다. 시간 창이 끝나면 다시 볼 수 있어요."
+  }
 }

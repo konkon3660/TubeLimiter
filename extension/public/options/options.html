@@ -620,6 +620,23 @@
       </div>
 
       <div class="control-section">
+        <h4 data-i18n="options_section_session"></h4>
+        <div class="field-row">
+          <label for="sessionLimitInput" data-i18n="options_session_limit_label"></label>
+          <input type="number" id="sessionLimitInput" min="0" value="0" />
+        </div>
+        <div class="field-row">
+          <label for="sessionWindowSelect" data-i18n="options_session_window_label"></label>
+          <select id="sessionWindowSelect">
+            <option value="120" data-i18n="options_session_window_2h"></option>
+            <option value="180" data-i18n="options_session_window_3h"></option>
+            <option value="300" data-i18n="options_session_window_5h"></option>
+          </select>
+        </div>
+        <div class="input-hint" data-i18n="options_session_hint"></div>
+      </div>
+
+      <div class="control-section">
         <h4 data-i18n="options_section_hardcore"></h4>
         <div id="hardcoreOffBlock" class="field-row">
           <div class="input-hint" data-i18n="options_hardcore_off_hint"></div>

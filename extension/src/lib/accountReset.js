@@ -132,6 +132,8 @@ export const ACCOUNT_DELETE_PRESERVED_KEYS = Object.freeze([
   'isYoutubeBlocked',
   'trackingBlocked',
   'isManuallyBlocked',
+  // 이 브라우저의 연속 시청 창. 지우면 "계정 삭제·전환 = 창 리셋"이 된다.
+  'sessionWindow',
   'shortsLimitBlocked',
 
   // 집중 모드(진행 중 · 지연 시작 대기 · 종료 요청)와 그 입력 폼 기억값

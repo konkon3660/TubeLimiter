@@ -71,6 +71,11 @@ import {
   readPendingSettings
 } from '../lib/pendingSettingsStore.js';
 import { t, tCount } from '../lib/i18n.js';
+import {
+  DEFAULT_SESSION_WINDOW_MINUTES,
+  advanceSessionWindow,
+  sessionLimitReached
+} from '../lib/sessionWindow.js';
 import { LIMIT_FIELDS, revertExpiredBoost } from '../lib/limitBoost.js';
 
 const MAX_ELAPSED_MS = 10 * 60 * 1000; // 비정상적으로 큰 elapsed 값 방어
@@ -128,6 +133,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   // 오늘만 올린 한도의 날짜와 원래 한도(lib/limitBoost.js). null = 상향 없음.
   limit_boost_date: null,
   limit_base: null,
+  // 연속 시청 창(lib/sessionWindow.js). 한도 0 = 꺼짐.
+  session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
+  session_limit_minutes: 0,
   always_block_shorts: false,
   // Shorts 전용 일일 한도(ms). 0 = 미설정 = 한도 없음 (schema.sql의 settings 절 참고).
   shorts_limit_ms: 0,
@@ -630,6 +638,11 @@ async function trackUsageInner({ assumeFocused = false, focusedOverride = null }
 
   const newUsage = (await getTodayUsage()) + elapsed;
   await saveTodayUsage(newUsage);
+  // 연속 시청 창은 이 브라우저에서 본 시간만 센다(다른 기기 몫은 일일·주간 한도가 맡는다).
+  const { sessionWindow } = await getStorage(['sessionWindow']);
+  await setStorage({
+    sessionWindow: advanceSessionWindow(sessionWindow, now, elapsed, sessionWindowMinutes())
+  });
   // 오늘 기록이 생겼으니 그 시간에 적용되던 한도도 같이 남긴다 - 롤오버를 거치기 전이라도
   // 대시보드가 오늘 칸을 추정치로 그리지 않게 한다.
   await recordTodayLimit();
@@ -1291,7 +1304,13 @@ async function checkUsageAndBlock() {
     focusModeActive,
     scheduleBlockActive,
     emergencyModeActive,
-    manuallyBlocked: isManuallyBlocked
+    manuallyBlocked: isManuallyBlocked,
+    sessionLimitReached: sessionLimitReached(
+      (await getStorage(['sessionWindow'])).sessionWindow,
+      Date.now(),
+      sessionWindowMinutes(),
+      settingsCache.session_limit_minutes || 0
+    )
   };
   const decision = resolveBlockDecision(blockInputs);
 
@@ -1381,6 +1400,10 @@ function notifyUiUpdate() {
 }
 
 // --- 메인 틱: 알람 또는 탭 이벤트에서 호출 ---
+
+function sessionWindowMinutes() {
+  return settingsCache.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
+}
 
 // 어제 "오늘만" 올린 한도를 되돌린다(lib/limitBoost.js). 캐시를 먼저 바꿔 이번 판정부터 원래 한도로
 // 막고, 서버에도 올린다. 실패하면 다음 pull이 상향을 다시 가져오고 여기서 또 되돌린다 — 같은 값이라

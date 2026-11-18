@@ -72,11 +72,13 @@
     <string name="block_reason_scheduled">This is a scheduled block</string>
     <string name="block_reason_manual">You blocked this yourself</string>
     <string name="block_reason_usage_limit">Your watch limit is used up</string>
+    <string name="block_reason_session_limit">This watch session is used up</string>
 
     <string name="block_overlay_used_only">%1$s watched</string>
     <string name="block_overlay_used_of_limit">%1$s watched · %2$s limit</string>
     <string name="block_overlay_focus_mode">It opens again when focus mode ends.</string>
     <string name="block_overlay_scheduled">It opens again when the scheduled window ends.</string>
+    <string name="block_overlay_session">Opens again at %1$s.</string>
     <string name="block_overlay_manual">You can lift this from the app.</string>
     <plurals name="block_overlay_emergency">
         <item quantity="one">5 more min · %1$d pass left</item>
@@ -104,6 +106,8 @@
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
     <string name="home_limit_boosted">Raised for today only · back to normal at 4 AM</string>
+    <string name="home_session_open">This session %1$s of %2$s · resets at %3$s</string>
+    <string name="home_session_idle">Session limit: %1$s per %2$s</string>
     <string name="home_stat_emergency_left">Emergency passes left</string>
     <string name="home_badge_monitoring">Monitoring</string>
     <string name="home_badge_monitoring_on">On</string>
@@ -181,6 +185,12 @@
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
     <string name="settings_limit_boost_hint">A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit stays.</string>
+    <string name="settings_session">Session limit</string>
+    <string name="settings_session_intro">How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted on this device only.</string>
+    <string name="settings_session_limit">Watch time per window</string>
+    <string name="settings_session_window">Window</string>
+    <string name="settings_session_off">Off</string>
+    <string name="settings_minutes_entry_session">Custom minutes (0 = off)</string>
     <string name="settings_weekly_limit_hint">Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too.</string>
     <string name="settings_daily_limit">Daily limit</string>
     <string name="settings_by_day_limit">Limit per weekday</string>
@@ -219,6 +229,8 @@
     <string name="settings_hardcore_violation_daily_limit">The daily limit can\'t go up (switching it to unlimited counts too).</string>
     <string name="settings_hardcore_violation_by_day_limit">Per-day limits can\'t go up.</string>
     <string name="settings_hardcore_violation_limit_mode">Switching the limit mode would raise your real limit.</string>
+    <string name="settings_hardcore_violation_session_limit">The session limit can\'t go up or be turned off.</string>
+    <string name="settings_hardcore_violation_session_window">The session window can\'t get shorter.</string>
     <string name="settings_hardcore_violation_weekly_limit">The weekly limit can\'t go up (switching it to unlimited counts too).</string>
     <string name="settings_hardcore_violation_emergency">You can\'t add emergency passes or make them reset more often.</string>
     <string name="settings_hardcore_violation_schedule">Scheduled blocks can\'t be deleted, turned off, or shortened.</string>

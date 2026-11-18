@@ -15,6 +15,7 @@
 | `daily_limit_reset_frequency` | 한도 방식 | `'daily'`(매일 같은 `daily_limit_ms`) · `'by_day'`(요일별) · `'weekly'`(주간 총량 `weekly_limit_ms`) |
 | `weekly_limit_ms` | 주간 모드의 한 주 총량 | 기본값 210분(일일 기본값 7일치), `0` = 한도 없음. 주는 **월요일 새벽 4시** 시작(4시 컷오프 날짜 기준). 그날 한도 = 주간 한도 − **이번 주 앞 날짜들의 사용량**(날짜별로 로컬 기록과 `daily_usage` 행 중 큰 쪽, 오늘은 기존 합산값), 0에서 멈춘다. 이렇게 하루 한도로 접기 때문에 차단·스트릭·히트맵·`limit_history`가 기존 하루 단위 로직을 그대로 탄다 — 한도를 넘긴 뒤 안 본 날은 0 ≤ 0이라 성공. 판정 순수 함수: 확장 `lib/limits.js` `computeLimitForDate`, 안드로이드 `limit/LimitRules.kt` `computeLimitMillis`. 앞 날짜들의 서버 합계는 사용량 동기화(30초) 때 주간 모드에서만 조회해 캐시한다(확장 `weeklyUsageRemote`, 안드로이드 `week_usage_remote`) — 긴급 시청 버킷 캐시처럼 로그아웃에선 남기고 계정 전환·삭제에서 지운다 |
 | `limit_boost_date` / `limit_base` | 오늘만 올린 한도 | 한도를 **올리는** 저장(같은 방식이면 어느 요일 하루치라도 커짐, 방식을 바꾸면 주 총량이 커짐)은 그날 날짜와 원래 한도(jsonb, 한도 네 컬럼과 같은 모양)를 같이 남긴다. 날짜가 지나면 클라이언트가 원래 한도로 되돌리고 둘 다 null로 올린다(확장 `revertExpiredLimitBoost`, 안드로이드 tick 첫머리) — 둘이 동시에 해도 같은 값이라 무해하다. 내리는 저장·원래보다 낮게 내리는 저장은 영구값이 되고 둘 다 null. 저장 관문은 **편집 전에 지난 상향부터 되돌린다** — 안 그러면 다른 설정만 바꿔도 어제 상향이 "오늘 올림"으로 다시 잡힌다. 판정 순수 함수: 확장 `lib/limitBoost.js`, 안드로이드 `limit/LimitBoost.kt`. 하드코어와 별개다(하드코어는 올리는 것 자체를 막는다) |
+| `session_window_minutes` / `session_limit_minutes` | 연속 시청 제한 (Claude식 시간 창) | 보기 시작한 순간 창이 열리고, 창 안에서 본 시간이 한도에 닿으면 창이 끝날 때까지 막는다. 기본 창 300분, 한도 `0` = 꺼짐. 일일·주간 한도와 따로 걸리고 같은 급이라 긴급 시청으로는 뚫린다. **창 상태(시작 시각·창 안 사용량)는 기기별 로컬 값**이라 서버에 없다(확장 `sessionWindow`, 안드로이드 `session_window_start/used`) — 계정 전환·삭제에서도 남긴다(지우면 창 리셋). 판정 순수 함수: 확장 `lib/sessionWindow.js`, 안드로이드 `limit/SessionWindow.kt` |
 | `always_block_shorts` | Shorts 항상 차단 | **안드로이드는 지원 불가** (앱 단위 감지라 화면 내용 모름) — 값은 동기화되지만 안드로이드에서 무시됨 |
 | `shorts_limit_ms` | Shorts 전용 일일 한도 | `0` = 미설정 = 한도 없음 (`daily_limit_ms`의 0 컨벤션과 동일). 요일별 오버라이드는 **없다** — 값 하나가 모든 요일에 적용된다. **브라우저 전용**, `always_block_shorts`/`whitelist`와 같은 취급. 판정은 확장 `lib/limits.js`의 `computeShortsLimit`(0·null·음수를 전부 Infinity로 접음 — 음수 한도는 "Shorts 영구 차단"이 되어버린다) |
 | `whitelist` | URL 화이트리스트 (jsonb) | **안드로이드는 지원 불가** (URL 개념 없음, 앱 단위). **값의 형식이 계약이다** — 항목은 호스트 정확일치 / 호스트+경로 접두사 / 채널·영상 토큰 셋 중 하나로만 해석되고(확장 `lib/whitelist.js`의 `parseWhitelistEntry`), 유튜브 본체 호스트나 `/`·`/watch` 같은 전면 통과 값은 저장이 거부된다. **해석 못 하는 항목은 판정에서 무시**한다 — 검증이 없던 시절의 값이나 옛 빌드가 동기화해 넣은 값이 이 컬럼에 이미 들어 있을 수 있어서, 저장 쪽만 막으면 그 값들이 계속 산다. 옛 항목을 지우지 않고 무시만 하는 건 의도적이다(옵션 화면이 무효 항목과 사유를 보여준다). `music.youtube.com`은 일부러 허용 목록에 남겨뒀다 |
@@ -37,6 +38,8 @@
 | `daily_limit_by_day` | 요일 하나라도 커지는 것. 요일별 오버라이드를 **지우는 것**도 그 요일이 기본 한도로 풀리는 것이므로 기본 한도와 비교. 칸 값은 판정과 같은 규칙으로 잰다 — `-1`만 무제한이고 `0`은 "그날 전부 차단"(가장 엄격) |
 | `weekly_limit_ms` | 커지는 것(0 = 무제한 포함) |
 | `daily_limit_reset_frequency` | 바꾼 결과 **어느 요일 하루에 볼 수 있는 양**(주간 모드는 주간 한도 전부) 또는 **주 총량**이 커지는 것. 매일 30분 → 주 200분은 총량이 줄어도 하루치가 커져서 거부. **주간에서 다른 방식으로 나가는 건 항상 거부** — 주 중간이면 이미 쓴 시간이 셈에서 빠져 남은 몫이 리필된다 |
+| `session_limit_minutes` | 커지는 것(0 = 꺼짐 포함) |
+| `session_window_minutes` | 짧아지는 것(더 자주 리셋된다) |
 | `shorts_limit_ms` | 커지는 것 |
 | `whitelist` | 항목 **추가**(삭제는 허용 — 차단이 세지는 방향) |
 | `emergency_config` | `dailyUses` 증가, 그리고 리셋 주기를 **짧게** 바꾸는 것(`monthly` < `weekly` < `daily` 순으로 느슨해진다) |

@@ -17,6 +17,7 @@ import com.tubelimiter.app.gamification.StreakRecord
 import com.tubelimiter.app.limit.AlarmState
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.LimitHistoryEntry
+import com.tubelimiter.app.limit.SessionWindow
 import com.tubelimiter.app.limit.planLimitHistoryUpdate
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.sync.PendingSettings
@@ -73,6 +74,10 @@ private val KEY_EMERGENCY_RESET_KEY = stringPreferencesKey("emergency_reset_key"
  * ([com.tubelimiter.app.limit.planEmergencyReset], QA_REVIEW §10.2). */
 private val KEY_EMERGENCY_RESET_FREQUENCY = stringPreferencesKey("emergency_reset_bucket_frequency")
 private val KEY_LAST_EMERGENCY_GRANTED_AT = longPreferencesKey("last_emergency_granted_at")
+
+/** 이 기기의 연속 시청 창 — [com.tubelimiter.app.limit.SessionWindow]. 없으면 창이 닫혀 있다. */
+private val KEY_SESSION_START = longPreferencesKey("session_window_start")
+private val KEY_SESSION_USED = longPreferencesKey("session_window_used")
 
 /** 이번 버킷에서 **다른 기기가** 쓴 긴급 시청 횟수와, 그 값이 속한 버킷 키. 버킷 키를 같이
  * 두지 않으면 리셋이 지나도 옛 제한이 남아 허용 횟수를 깎는다. */
@@ -219,6 +224,10 @@ internal val ACCOUNT_PRESERVED_STATE_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_EMERGENCY_RESET_FREQUENCY,
     KEY_LAST_EMERGENCY_GRANTED_AT,
 
+    // 연속 시청 창. 지우면 "다른 계정으로 로그인 = 창 리셋"이 된다.
+    KEY_SESSION_START,
+    KEY_SESSION_USED,
+
     // 오늘 어떤 알림을 이미 띄웠는지 · 예약 차단 창 진입 여부
     KEY_ALARM_DATE,
     KEY_ALARM_LAST_INTERVAL,
@@ -260,6 +269,8 @@ data class RuntimeState(
     val emergencyResetFrequency: EmergencyResetFrequency? = null,
     /** When the last emergency pass was granted, for the extra 15s anti-mash cooldown. */
     val lastEmergencyGrantedAtMillis: Long? = null,
+    /** 이 기기의 연속 시청 창. 닫혀 있으면 null. */
+    val sessionWindow: SessionWindow? = null,
     /** 다른 기기가 이번 버킷에 쓴 긴급 시청 횟수 (마지막 동기화 성공 시점 기준)와 그 버킷 키. */
     val emergencyUsesOtherDevices: Int = 0,
     val emergencyUsesOtherDevicesKey: String? = null,
@@ -373,6 +384,7 @@ class AppState(private val context: Context) {
             EmergencyResetFrequency.entries.firstOrNull { it.name == name }
         },
         lastEmergencyGrantedAtMillis = this[KEY_LAST_EMERGENCY_GRANTED_AT],
+        sessionWindow = this[KEY_SESSION_START]?.let { SessionWindow(it, this[KEY_SESSION_USED] ?: 0L) },
         emergencyUsesOtherDevices = this[KEY_EMERGENCY_USES_OTHER_DEVICES] ?: 0,
         emergencyUsesOtherDevicesKey = this[KEY_EMERGENCY_USES_OTHER_DEVICES_KEY],
         dailyUsageSyncDate = this[KEY_DAILY_USAGE_SYNC_DATE],
@@ -499,6 +511,16 @@ class AppState(private val context: Context) {
     }
 
     suspend fun setManuallyBlocked(blocked: Boolean) = edit { it[KEY_MANUAL_BLOCK] = blocked }
+
+    suspend fun saveSessionWindow(window: SessionWindow?) = edit { prefs ->
+        if (window == null) {
+            prefs.remove(KEY_SESSION_START)
+            prefs.remove(KEY_SESSION_USED)
+        } else {
+            prefs[KEY_SESSION_START] = window.startMillis
+            prefs[KEY_SESSION_USED] = window.usedMillis
+        }
+    }
 
     suspend fun startFocus(endMillis: Long) = edit { prefs ->
         prefs[KEY_FOCUS_END] = endMillis
