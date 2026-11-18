@@ -835,5 +835,9 @@
   },
   "options_hardcore_violation_schedule": {
     "message": "removing or shrinking a scheduled block"
-  }
+  },
+  "options_limit_boost_hint": {
+    "message": "A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit stays."
+  },
+  "popup_limit_boosted": { "message": "Raised for today only · back to normal at 4 AM" }
 }

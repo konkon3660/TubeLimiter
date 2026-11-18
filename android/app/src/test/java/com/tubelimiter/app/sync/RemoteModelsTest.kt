@@ -142,6 +142,8 @@ class RemoteModelsTest {
                 "daily_limit_by_day",
                 "daily_limit_reset_frequency",
                 "weekly_limit_ms",
+                "limit_boost_date",
+                "limit_base",
                 "emergency_config",
                 "alarm_interval_minutes",
                 "alarm_milestones_enabled",
@@ -242,6 +244,31 @@ class RemoteModelsTest {
 
         val daily = Settings(limit = LimitConfig(frequency = LimitFrequency.DAILY)).toRemoteJson("u")
         assertEquals("daily", daily["daily_limit_reset_frequency"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `a today-only raise round-trips through the wire`() {
+        val original = LimitConfig(dailyLimitMinutes = 30, byDayMinutes = List(7) { 45 }, weeklyLimitMinutes = 300)
+        val local = Settings(
+            limit = LimitConfig(dailyLimitMinutes = 500),
+            limitBoostDate = "2026-11-19",
+            limitBase = original,
+        )
+        val payload = local.toRemoteJson("u")
+        assertEquals("2026-11-19", payload["limit_boost_date"]?.jsonPrimitive?.content)
+        val remote = RemoteSettings(
+            dailyLimitMs = 30_000_000L,
+            limitBoostDate = "2026-11-19",
+            limitBase = payload["limit_base"] as JsonObject,
+        )
+        val back = remote.toSettings(Settings())
+        assertEquals(original, back.limitBase)
+        assertEquals("2026-11-19", back.limitBoostDate)
+
+        // 서버의 null은 "상향 없음"이라 로컬 값으로 떨어지지 않는다.
+        val cleared = RemoteSettings(limitBoostDate = null, limitBase = null).toSettings(local)
+        assertEquals(null, cleared.limitBoostDate)
+        assertEquals(null, cleared.limitBase)
     }
 
     @Test

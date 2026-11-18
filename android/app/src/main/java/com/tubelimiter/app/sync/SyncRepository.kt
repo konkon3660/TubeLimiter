@@ -11,6 +11,9 @@ import com.tubelimiter.app.diagnostics.summarizeFailure
 import com.tubelimiter.app.gamification.StreakRecord
 import com.tubelimiter.app.limit.HardcoreViolation
 import com.tubelimiter.app.limit.isHardcoreChangeAllowed
+import com.tubelimiter.app.limit.planLimitBoost
+import com.tubelimiter.app.limit.withExpiredBoostReverted
+import com.tubelimiter.app.usage.effectiveDate
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -67,15 +70,21 @@ class SyncRepository(
      * 3. 그 다음 서버로 올린다. 실패가 "서버에 못 닿음"이면 바뀐 컬럼을 대기분에 쌓는다.
      */
     suspend fun saveSettings(transform: (Settings) -> Settings): SettingsSaveResult {
-        val current = settingsStore.settings.first()
-        val next = transform(current)
+        val stored = settingsStore.settings.first()
+        // 어제 올린 한도는 편집 전에 먼저 되돌린다. 화면도 되돌린 값 위에서 편집하므로, 다른 설정만
+        // 바꿔도 어제의 상향이 "오늘 올렸다"로 다시 잡히는 일이 없다(planLimitBoost 주석).
+        val today = effectiveDate(System.currentTimeMillis()).toString()
+        val current = stored.withExpiredBoostReverted(today)
+        val next = planLimitBoost(current, transform(current), today)
 
+        // 하드코어 판정도 되돌린 값 기준이다. 저장된 값(어제 올린 한도)과 비교하면 새벽 4시 직후
+        // 되돌리기 전 틈에 "어제보다는 낮은" 상향이 통과한다.
         val check = isHardcoreChangeAllowed(current, next)
         if (!check.allowed) return SettingsSaveResult.Rejected(check.violations)
-        if (next == current) return SettingsSaveResult.Applied
+        if (next == stored) return SettingsSaveResult.Applied
 
         settingsStore.replaceAll(next)
-        pushSettings(changedSettingsColumns(current, next))
+        pushSettings(changedSettingsColumns(stored, next))
         return SettingsSaveResult.Applied
     }
 

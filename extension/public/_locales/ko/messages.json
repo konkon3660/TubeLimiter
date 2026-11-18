@@ -896,5 +896,9 @@
   },
   "options_hardcore_violation_schedule": {
     "message": "예약 차단 삭제·축소"
-  }
+  },
+  "options_limit_boost_hint": {
+    "message": "올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 그대로 유지돼요."
+  },
+  "popup_limit_boosted": { "message": "오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요" }
 }

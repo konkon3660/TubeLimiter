@@ -71,6 +71,7 @@ import {
   readPendingSettings
 } from '../lib/pendingSettingsStore.js';
 import { t, tCount } from '../lib/i18n.js';
+import { LIMIT_FIELDS, revertExpiredBoost } from '../lib/limitBoost.js';
 
 const MAX_ELAPSED_MS = 10 * 60 * 1000; // 비정상적으로 큰 elapsed 값 방어
 const DEFAULT_DAILY_LIMIT_MS = 30 * 60 * 1000;
@@ -124,6 +125,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   daily_limit_reset_frequency: 'daily',
   // 주간 모드('weekly')의 한 주 총량. 서버 기본값과 같은 일일 기본값 7일치(0 = 한도 없음).
   weekly_limit_ms: 7 * DEFAULT_DAILY_LIMIT_MS,
+  // 오늘만 올린 한도의 날짜와 원래 한도(lib/limitBoost.js). null = 상향 없음.
+  limit_boost_date: null,
+  limit_base: null,
   always_block_shorts: false,
   // Shorts 전용 일일 한도(ms). 0 = 미설정 = 한도 없음 (schema.sql의 settings 절 참고).
   shorts_limit_ms: 0,
@@ -1378,8 +1382,25 @@ function notifyUiUpdate() {
 
 // --- 메인 틱: 알람 또는 탭 이벤트에서 호출 ---
 
+// 어제 "오늘만" 올린 한도를 되돌린다(lib/limitBoost.js). 캐시를 먼저 바꿔 이번 판정부터 원래 한도로
+// 막고, 서버에도 올린다. 실패하면 다음 pull이 상향을 다시 가져오고 여기서 또 되돌린다 — 같은 값이라
+// 겹쳐도 무해하고, 성공할 때까지 반복된다. 안드로이드 UsageMonitorService.tick 첫머리와 같은 일.
+async function revertExpiredLimitBoost() {
+  const reverted = revertExpiredBoost(settingsCache, getTodayDate());
+  if (reverted === settingsCache) return;
+  settingsCache = reverted;
+  await setStorage({ settingsCache });
+  const user = await getActiveUser();
+  if (!user) return;
+  const patch = { limit_boost_date: null, limit_base: null };
+  for (const field of LIMIT_FIELDS) patch[field] = reverted[field];
+  const { error } = await supabase.from('settings').update(patch).eq('user_id', user.id);
+  if (error) await recordFailure(DiagnosticKind.SYNC_SETTINGS, 'boost_revert', error);
+}
+
 async function handleTick() {
   await refreshSettingsFromSupabase();
+  await revertExpiredLimitBoost();
   await trackUsage();
   await checkDateRollover();
   await checkHardcoreDisableCooldown();

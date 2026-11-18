@@ -23,6 +23,8 @@ internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(n
 private val KEY_LIMIT_MINUTES = intPreferencesKey("daily_limit_minutes")
 private val KEY_LIMIT_BY_DAY = stringPreferencesKey("daily_limit_by_day")
 private val KEY_LIMIT_WEEKLY = intPreferencesKey("weekly_limit_minutes")
+private val KEY_LIMIT_BOOST_DATE = stringPreferencesKey("limit_boost_date")
+private val KEY_LIMIT_BASE = stringPreferencesKey("limit_base")
 private val KEY_LIMIT_FREQUENCY = stringPreferencesKey("daily_limit_frequency")
 private val KEY_MONITORING = booleanPreferencesKey("monitoring_enabled")
 private val KEY_EMERGENCY_ALLOWANCE = intPreferencesKey("emergency_allowance")
@@ -50,6 +52,8 @@ internal val SYNCED_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_LIMIT_BY_DAY,
     KEY_LIMIT_WEEKLY,
     KEY_LIMIT_FREQUENCY,
+    KEY_LIMIT_BOOST_DATE,
+    KEY_LIMIT_BASE,
     KEY_EMERGENCY_ALLOWANCE,
     KEY_EMERGENCY_RESET,
     KEY_ALARM_INTERVAL,
@@ -79,6 +83,13 @@ val CHART_RANGE_PRESETS_DAYS = listOf(7, 14, 30)
 
 data class Settings(
     val limit: LimitConfig = LimitConfig(),
+    /**
+     * [limit]을 오늘만 올렸으면 그 날짜(4시 컷오프 날짜 키), 아니면 null. 날짜가 지나면
+     * [limitBase]로 돌아간다 — [com.tubelimiter.app.limit.planLimitBoost].
+     */
+    val limitBoostDate: String? = null,
+    /** [limitBoostDate]가 지나면 돌아갈 원래 한도. */
+    val limitBase: LimitConfig? = null,
     val monitoringEnabled: Boolean = true,
     val emergencyAllowance: Int = DEFAULT_EMERGENCY_ALLOWANCE,
     val emergencyResetFrequency: EmergencyResetFrequency = EmergencyResetFrequency.DAILY,
@@ -115,6 +126,8 @@ class AppSettings(private val context: Context) {
                 LimitFrequency.entries.firstOrNull { it.name == name }
             } ?: LimitFrequency.DAILY,
         ),
+        limitBoostDate = this[KEY_LIMIT_BOOST_DATE],
+        limitBase = decodeLimitConfig(this[KEY_LIMIT_BASE]),
         monitoringEnabled = this[KEY_MONITORING] ?: true,
         emergencyAllowance = this[KEY_EMERGENCY_ALLOWANCE] ?: DEFAULT_EMERGENCY_ALLOWANCE,
         emergencyResetFrequency = this[KEY_EMERGENCY_RESET]?.let { name ->
@@ -158,6 +171,15 @@ class AppSettings(private val context: Context) {
         prefs[KEY_LIMIT_MINUTES] = settings.limit.dailyLimitMinutes
         prefs[KEY_LIMIT_BY_DAY] = encodeIntList(settings.limit.byDayMinutes)
         prefs[KEY_LIMIT_WEEKLY] = settings.limit.weeklyLimitMinutes
+        val boostDate = settings.limitBoostDate
+        val base = settings.limitBase
+        if (boostDate == null || base == null) {
+            prefs.remove(KEY_LIMIT_BOOST_DATE)
+            prefs.remove(KEY_LIMIT_BASE)
+        } else {
+            prefs[KEY_LIMIT_BOOST_DATE] = boostDate
+            prefs[KEY_LIMIT_BASE] = encodeLimitConfig(base)
+        }
         prefs[KEY_LIMIT_FREQUENCY] = settings.limit.frequency.name
         prefs[KEY_MONITORING] = settings.monitoringEnabled
         prefs[KEY_EMERGENCY_ALLOWANCE] = settings.emergencyAllowance

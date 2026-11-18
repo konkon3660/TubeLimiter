@@ -242,6 +242,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            HelperText(stringResource(R.string.settings_limit_boost_hint))
         }
 
         SectionCard(title = stringResource(R.string.settings_emergency)) {

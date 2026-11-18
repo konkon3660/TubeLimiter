@@ -264,6 +264,8 @@ async function renderLocal() {
     weekly ? 'popup_stat_week_usage' : 'popup_stat_today_usage'
   );
   document.getElementById('usageTime').textContent = formatMinutes(shownUsage);
+  document.getElementById('boostNote').style.display =
+    settingsCache?.limit_boost_date === today ? '' : 'none';
   document.getElementById('untilBlock').textContent = Number.isFinite(remaining)
     ? formatCountdown(remaining)
     : t('common_unlimited');

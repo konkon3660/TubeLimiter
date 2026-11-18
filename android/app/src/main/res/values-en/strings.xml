@@ -103,6 +103,7 @@
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
+    <string name="home_limit_boosted">Raised for today only · back to normal at 4 AM</string>
     <string name="home_stat_emergency_left">Emergency passes left</string>
     <string name="home_badge_monitoring">Monitoring</string>
     <string name="home_badge_monitoring_on">On</string>
@@ -179,6 +180,7 @@
     <string name="settings_limit_mode_by_day">By weekday</string>
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
+    <string name="settings_limit_boost_hint">A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit stays.</string>
     <string name="settings_weekly_limit_hint">Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too.</string>
     <string name="settings_daily_limit">Daily limit</string>
     <string name="settings_by_day_limit">Limit per weekday</string>

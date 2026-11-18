@@ -367,6 +367,11 @@ fun AppRoot() {
     ).blockReason()
     val progress = limitProgress(settings.limit, today, effectiveUsedMillis, state.usageByDate())
 
+    // 한도 카드 아래 덧붙이는 줄: 오늘만 올린 한도.
+    val limitNotes = buildList {
+        if (settings.limitBoostDate == todayKey) add(context.getString(R.string.home_limit_boosted))
+    }
+
     // One title bar shared by the three tabs. A tab switch re-expands it, so a new tab never
     // opens under a bar collapsed by the previous tab's scrolling.
     val topBarState = rememberTopAppBarState()
@@ -445,6 +450,7 @@ fun AppRoot() {
                         }
                     },
                     limitMillis = progress.limitMillis,
+                    limitNotes = limitNotes,
                     blockReason = blockReason,
                     focusEndMillis = state.focusEndMillis,
                     focusDelayEndMillis = state.focusDelayEndMillis,

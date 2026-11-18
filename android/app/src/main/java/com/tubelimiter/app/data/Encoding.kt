@@ -1,5 +1,7 @@
 package com.tubelimiter.app.data
 
+import com.tubelimiter.app.limit.LimitConfig
+import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 
 /**
@@ -45,6 +47,26 @@ fun encodeIntList(values: List<Int>): String = values.joinToString(",")
 fun decodeIntList(raw: String?, size: Int, default: Int): List<Int> {
     val parsed = raw?.split(",")?.map { it.trim().toIntOrNull() } ?: emptyList()
     return List(size) { index -> parsed.getOrNull(index) ?: default }
+}
+
+/** [LimitConfig] 하나를 `daily|byDay,…|weekly|FREQUENCY`로. 오늘만 올린 한도의 원래 값 저장용. */
+fun encodeLimitConfig(config: LimitConfig): String =
+    listOf(
+        config.dailyLimitMinutes.toString(),
+        encodeIntList(config.byDayMinutes),
+        config.weeklyLimitMinutes.toString(),
+        config.frequency.name,
+    ).joinToString("|")
+
+/** 형식이 깨졌으면 null — 원래 값을 모르는 상향은 되돌릴 대상이 없는 것으로 본다. */
+fun decodeLimitConfig(raw: String?): LimitConfig? {
+    val parts = raw?.split("|")?.takeIf { it.size == 4 } ?: return null
+    return LimitConfig(
+        dailyLimitMinutes = parts[0].toIntOrNull() ?: return null,
+        byDayMinutes = decodeIntList(parts[1], size = 7, default = LimitConfig().dailyLimitMinutes),
+        weeklyLimitMinutes = parts[2].toIntOrNull() ?: return null,
+        frequency = LimitFrequency.entries.firstOrNull { it.name == parts[3] } ?: return null,
+    )
 }
 
 fun encodeStringSet(values: Set<String>): String = values.joinToString(",")

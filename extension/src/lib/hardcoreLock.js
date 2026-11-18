@@ -74,6 +74,25 @@ function dayCapacity(settings, day) {
   }
 }
 
+/**
+ * next가 previous보다 실제로 더 볼 수 있게 하는가(lib/limitBoost.js의 "오늘만" 판정). 같은 방식이면
+ * 어느 요일 하루치라도 커지는 것, 방식을 바꾸면 주 총량이 커지는 것이다 — 매일 30분을 주 210분으로
+ * 바꾸는 건 총량이 같으니 영구 변경이다. 안드로이드 LimitBoost.kt raisesLimit과 같은 규칙.
+ */
+export function raisesLimit(previous, next) {
+  const prev = previous || {};
+  const draft = next || {};
+  if (
+    (prev.daily_limit_reset_frequency || 'daily') !== (draft.daily_limit_reset_frequency || 'daily')
+  ) {
+    return weekCapacity(draft) > weekCapacity(prev);
+  }
+  for (let day = 0; day < 7; day++) {
+    if (dayCapacity(draft, day) > dayCapacity(prev, day)) return true;
+  }
+  return false;
+}
+
 /** 한 주에 최대로 볼 수 있는 분 (안드로이드 weeklyCapacity). */
 function weekCapacity(settings) {
   if (settings.daily_limit_reset_frequency === 'weekly') {

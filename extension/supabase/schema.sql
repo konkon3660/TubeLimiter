@@ -28,6 +28,11 @@ create table if not exists settings (
   -- 주간 모드('weekly')의 한 주 총량(ms). 주는 월요일 새벽 4시 시작. 0 = 한도 없음
   -- (daily_limit_ms의 0과 같은 컨벤션). 기본값은 일일 기본값 7일치.
   weekly_limit_ms bigint not null default 12600000,
+  -- 한도를 "오늘만" 올렸으면 그 날짜(4시 컷오프 날짜)와 돌아갈 원래 한도({daily_limit_ms,
+  -- daily_limit_by_day, daily_limit_reset_frequency, weekly_limit_ms}). 날짜가 지나면 클라이언트가
+  -- 원래 한도로 되돌리고 둘 다 null로 만든다. null = 지금 한도가 영구값.
+  limit_boost_date date,
+  limit_base jsonb,
   always_block_shorts boolean not null default false,
   -- Shorts 전용 일일 한도(ms). 전체 한도(daily_limit_ms)와 독립이라 "전체는 2시간, Shorts는
   -- 10분"처럼 따로 걸 수 있다. 0 = 미설정 = Shorts 한도 없음 (daily_limit_ms의 0과 같은 컨벤션).
@@ -65,6 +70,9 @@ alter table settings add column if not exists shorts_limit_ms bigint not null de
 -- 주간 시청 한도(daily_limit_reset_frequency = 'weekly'일 때만 쓰인다). 그날 한도는 "주간 한도 −
 -- 이번 주 앞 날짜들의 daily_usage 합"이다 — 확장 lib/limits.js, 안드로이드 limit/LimitRules.kt.
 alter table settings add column if not exists weekly_limit_ms bigint not null default 12600000;
+-- 오늘만 올린 한도(lib/limitBoost.js, limit/LimitBoost.kt).
+alter table settings add column if not exists limit_boost_date date;
+alter table settings add column if not exists limit_base jsonb;
 
 create table if not exists streaks (
   user_id uuid primary key references auth.users(id) on delete cascade,

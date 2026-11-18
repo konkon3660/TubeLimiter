@@ -110,6 +110,7 @@
     <string name="home_ring_label">차단까지</string>
     <string name="home_stat_used_today">오늘 사용</string>
     <string name="home_stat_used_week">이번 주 사용</string>
+    <string name="home_limit_boosted">오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요</string>
     <string name="home_stat_emergency_left">긴급 시청 남음</string>
     <string name="home_badge_monitoring">감시</string>
     <string name="home_badge_monitoring_on">감시 중</string>
@@ -191,6 +192,7 @@
     <string name="settings_limit_mode_by_day">요일별</string>
     <string name="settings_limit_mode_weekly">주간</string>
     <string name="settings_weekly_limit">주간 한도</string>
+    <string name="settings_limit_boost_hint">올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 그대로 유지돼요.</string>
     <string name="settings_weekly_limit_hint">월요일 새벽 4시부터 한 주 동안 쓸 총량이에요. 다른 기기에서 본 시간도 같이 셉니다.</string>
     <string name="settings_daily_limit">하루 한도</string>
     <string name="settings_by_day_limit">요일별 한도</string>

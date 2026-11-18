@@ -36,6 +36,8 @@ import {
   whitelistVideoId
 } from '../lib/whitelist.js';
 import { applyI18n, t, tCount } from '../lib/i18n.js';
+import { getTodayDate } from '../lib/time.js';
+import { revertExpiredBoost } from '../lib/limitBoost.js';
 
 applyI18n();
 
@@ -65,6 +67,8 @@ const DEFAULT_FORM_SETTINGS = Object.freeze({
   daily_limit_by_day: {},
   daily_limit_reset_frequency: 'daily',
   weekly_limit_ms: 210 * 60000,
+  limit_boost_date: null,
+  limit_base: null,
   shorts_limit_ms: 0,
   always_block_shorts: false,
   whitelist: [],
@@ -182,21 +186,22 @@ async function persistSettings(patch) {
   const plan = planSettingsSave({ accessState, current: currentSettings, patch });
   if (plan.action === 'blocked') return { ok: false, violations: plan.violations };
 
+  // 올리는 저장이면 plan.patch에 원래 한도와 날짜(limit_boost_date/limit_base)가 붙어 있다.
   if (plan.action === 'local') {
-    await saveLocally(patch, plan.settings);
+    await saveLocally(plan.patch, plan.settings);
     return { ok: true, offline: true };
   }
 
   const { error } = await supabase
     .from('settings')
-    .upsert({ user_id: currentUserId, ...patch, updated_at: new Date().toISOString() });
+    .upsert({ user_id: currentUserId, ...plan.patch, updated_at: new Date().toISOString() });
   if (error) {
     // 화면을 연 뒤에 서버가 죽는 경우 — 무료 프로젝트 pause가 정확히 이렇게 온다. 사용자는 방금
     // 명시적으로 값을 바꿨으므로 버리지 않고 대기분으로 받아둔다. 서버가 답을 한 오류(RLS 거부 등)는
     // 진짜 실패라 그대로 보여준다.
     if (isOfflineFailure(error)) {
       accessState = ACCESS_STATE.offline;
-      await saveLocally(patch, plan.settings);
+      await saveLocally(plan.patch, plan.settings);
       return { ok: true, offline: true };
     }
     return { ok: false, error };
@@ -599,7 +604,9 @@ document.getElementById('addScheduleButton').addEventListener('click', () => {
   renderScheduledBlocks();
 });
 
-function fillForm(settings) {
+function fillForm(loaded) {
+  // 어제 올린 한도는 되돌린 값으로 보여준다. 옛 값을 그대로 띄우면 저장 한 번에 상향이 다시 잡힌다.
+  const settings = revertExpiredBoost(loaded, getTodayDate());
   const mode = LIMIT_MODES.includes(settings.daily_limit_reset_frequency)
     ? settings.daily_limit_reset_frequency
     : 'daily';

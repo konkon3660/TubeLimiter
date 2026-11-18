@@ -71,7 +71,7 @@ private fun byDayValue(minutes: Int): Long = if (minutes < 0) Long.MAX_VALUE els
  * [dayIndex] 하루에 최대로 볼 수 있는 양. 주간 모드는 하루에 주간 한도를 다 쓸 수 있어서 그
  * 값이다. 모드 변경이 한도를 얼마나 풀어주는지는 이것과 [weeklyCapacity]로만 잰다.
  */
-private fun effectiveLimitValue(config: LimitConfig, dayIndex: Int): Long = when (config.frequency) {
+internal fun effectiveLimitValue(config: LimitConfig, dayIndex: Int): Long = when (config.frequency) {
     LimitFrequency.BY_DAY ->
         config.byDayMinutes.getOrNull(dayIndex)?.let(::byDayValue) ?: limitValue(config.dailyLimitMinutes)
     LimitFrequency.DAILY -> limitValue(config.dailyLimitMinutes)
@@ -79,7 +79,7 @@ private fun effectiveLimitValue(config: LimitConfig, dayIndex: Int): Long = when
 }
 
 /** 한 주에 최대로 볼 수 있는 양. 무제한 요일이 하나라도 있으면 무제한이다. */
-private fun weeklyCapacity(config: LimitConfig): Long =
+internal fun weeklyCapacity(config: LimitConfig): Long =
     if (config.frequency == LimitFrequency.WEEKLY) {
         limitValue(config.weeklyLimitMinutes)
     } else {

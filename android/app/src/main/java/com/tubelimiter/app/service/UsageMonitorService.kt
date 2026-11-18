@@ -58,6 +58,7 @@ import com.tubelimiter.app.limit.planEmergencyReset
 import com.tubelimiter.app.limit.planRolloverLimits
 import com.tubelimiter.app.limit.resolveFocusStopTime
 import com.tubelimiter.app.limit.shouldDisableHardcore
+import com.tubelimiter.app.limit.withExpiredBoostReverted
 import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
@@ -280,9 +281,17 @@ class UsageMonitorService : Service() {
      */
     private suspend fun tick(): Boolean {
         val now = System.currentTimeMillis()
-        val settings = settingsStore.settings.first()
         val today = effectiveDate(now)
         val todayKey = today.toString()
+        // 어제 "오늘만" 올린 한도는 오늘 첫 틱에 되돌린다. 이번 판정은 되돌린 값으로 하고, 저장과
+        // 서버 반영은 관문(saveSettings)을 타는 별도 작업으로 — 네트워크가 판정을 붙잡지 않게.
+        val settings = settingsStore.settings.first().let { stored ->
+            stored.withExpiredBoostReverted(todayKey).also { reverted ->
+                if (reverted != stored) {
+                    scope.launch { runCatching { sync.saveSettings { it } }.onFailure { Log.e(TAG, "Boost revert failed", it) } }
+                }
+            }
+        }
 
         recordMonitorHealth(now)
 

@@ -19,6 +19,8 @@
 // 오프라인 편집 상태로 남는다.
 
 import { isHardcoreChangeAllowed } from './hardcoreLock.js';
+import { LIMIT_FIELDS, planLimitBoost, revertExpiredBoost } from './limitBoost.js';
+import { getTodayDate } from './time.js';
 
 /** 옵션 화면이 어떤 모드로 뜨는가. */
 export const ACCESS_STATE = Object.freeze({
@@ -263,15 +265,34 @@ export function planPendingSettingsPush({ pending, remote, cached } = {}) {
  * @param {object} input.patch 저장하려는 변경
  * @returns {{action: 'blocked'|'server'|'local', violations: Array, settings: object}}
  */
-export function planSettingsSave({ accessState, current, patch }) {
-  const next = { ...(current || {}), ...(patch || {}) };
-  const check = isHardcoreChangeAllowed(current, next);
+export function planSettingsSave({ accessState, current, patch, today = getTodayDate() }) {
+  // 어제 올린 한도는 편집 전에 되돌린다 — 안 그러면 다른 설정만 바꿔도 어제의 상향이 "오늘 올렸다"로
+  // 다시 잡힌다(lib/limitBoost.js). 올리는 저장이면 원래 한도와 날짜를 같이 싣는다.
+  const base = revertExpiredBoost(current || {}, today);
+  const merged = { ...base, ...(patch || {}) };
+  const boost = planLimitBoost(base, merged, today);
+  const fullPatch = { ...(patch || {}), ...boost };
+  if (base !== current) {
+    for (const field of LIMIT_FIELDS) {
+      if (!(field in fullPatch)) fullPatch[field] = base[field];
+    }
+  }
+  const next = { ...merged, ...boost };
+  // 하드코어 판정도 되돌린 값 기준이다. 어제 올린 한도와 비교하면 되돌리기 전 틈에 "어제보다는
+  // 낮은" 상향이 통과한다.
+  const check = isHardcoreChangeAllowed(base, next);
   if (!check.allowed) {
-    return { action: 'blocked', violations: check.violations || [], settings: current || {} };
+    return {
+      action: 'blocked',
+      violations: check.violations || [],
+      settings: current || {},
+      patch: {}
+    };
   }
   return {
     action: accessState === ACCESS_STATE.online ? 'server' : 'local',
     violations: [],
-    settings: next
+    settings: next,
+    patch: fullPatch
   };
 }

@@ -21,6 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -37,6 +38,8 @@ data class RemoteSettings(
     @SerialName("daily_limit_by_day") val dailyLimitByDay: JsonObject? = null,
     @SerialName("daily_limit_reset_frequency") val resetFrequency: String? = null,
     @SerialName("weekly_limit_ms") val weeklyLimitMs: Long? = null,
+    @SerialName("limit_boost_date") val limitBoostDate: String? = null,
+    @SerialName("limit_base") val limitBase: JsonObject? = null,
     @SerialName("emergency_config") val emergencyConfig: JsonObject? = null,
     @SerialName("alarm_interval_minutes") val alarmIntervalMinutes: Int? = null,
     @SerialName("alarm_milestones_enabled") val alarmMilestonesEnabled: Boolean? = null,
@@ -112,6 +115,8 @@ object SettingsColumn {
     const val DAILY_LIMIT_BY_DAY = "daily_limit_by_day"
     const val DAILY_LIMIT_RESET_FREQUENCY = "daily_limit_reset_frequency"
     const val WEEKLY_LIMIT_MS = "weekly_limit_ms"
+    const val LIMIT_BOOST_DATE = "limit_boost_date"
+    const val LIMIT_BASE = "limit_base"
     const val EMERGENCY_CONFIG = "emergency_config"
     const val ALARM_INTERVAL_MINUTES = "alarm_interval_minutes"
     const val ALARM_MILESTONES_ENABLED = "alarm_milestones_enabled"
@@ -125,6 +130,8 @@ val SETTINGS_COLUMNS = listOf(
     SettingsColumn.DAILY_LIMIT_BY_DAY,
     SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY,
     SettingsColumn.WEEKLY_LIMIT_MS,
+    SettingsColumn.LIMIT_BOOST_DATE,
+    SettingsColumn.LIMIT_BASE,
     SettingsColumn.EMERGENCY_CONFIG,
     SettingsColumn.ALARM_INTERVAL_MINUTES,
     SettingsColumn.ALARM_MILESTONES_ENABLED,
@@ -154,6 +161,10 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
         weeklyLimitMinutes = weeklyLimitMs?.let { (it / 60_000L).toInt() } ?: local.limit.weeklyLimitMinutes,
         frequency = decodeFrequency(resetFrequency, local.limit.frequency),
     ),
+    // null이 "상향 없음"이라는 진짜 값이라 로컬 값으로 떨어지지 않는다(scheduled_blocks의 빈 배열과
+    // 같은 이유). 날짜는 Postgres date 그대로 "YYYY-MM-DD"로 온다.
+    limitBoostDate = limitBoostDate,
+    limitBase = limitBoostDate?.let { limitBase?.let { decodeLimitColumns(it, local.limit) } },
     monitoringEnabled = local.monitoringEnabled,
     emergencyAllowance = emergencyConfig?.get("dailyUses")?.jsonPrimitive?.intOrNull
         ?: local.emergencyAllowance,
@@ -188,15 +199,9 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
 fun Settings.toRemoteJson(userId: String, columns: Set<String>? = null): JsonObject {
     val full = buildJsonObject {
         put("user_id", userId)
-        put(SettingsColumn.DAILY_LIMIT_MS, limit.dailyLimitMinutes * 60_000L)
-        put(
-            SettingsColumn.DAILY_LIMIT_BY_DAY,
-            buildJsonObject {
-                limit.byDayMinutes.forEachIndexed { index, minutes -> put(index.toString(), minutes) }
-            },
-        )
-        put(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY, encodeFrequency(limit.frequency))
-        put(SettingsColumn.WEEKLY_LIMIT_MS, limit.weeklyLimitMinutes * 60_000L)
+        encodeLimitColumns(limit).forEach { (column, value) -> put(column, value) }
+        putNullable(SettingsColumn.LIMIT_BOOST_DATE, limitBoostDate?.takeIf { limitBase != null })
+        put(SettingsColumn.LIMIT_BASE, limitBase?.takeIf { limitBoostDate != null }?.let(::encodeLimitColumns) ?: JsonNull)
         put(
             SettingsColumn.EMERGENCY_CONFIG,
             buildJsonObject {
@@ -229,6 +234,11 @@ fun changedSettingsColumns(previous: Settings, next: Settings): Set<String> = bu
     if (previous.limit.byDayMinutes != next.limit.byDayMinutes) add(SettingsColumn.DAILY_LIMIT_BY_DAY)
     if (previous.limit.frequency != next.limit.frequency) add(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY)
     if (previous.limit.weeklyLimitMinutes != next.limit.weeklyLimitMinutes) add(SettingsColumn.WEEKLY_LIMIT_MS)
+    // 상향 날짜와 원래 한도는 한 쌍이라 하나만 바뀌어도 둘 다 올린다.
+    if (previous.limitBoostDate != next.limitBoostDate || previous.limitBase != next.limitBase) {
+        add(SettingsColumn.LIMIT_BOOST_DATE)
+        add(SettingsColumn.LIMIT_BASE)
+    }
     // 두 값이 한 jsonb 컬럼에 같이 들어가므로 하나만 바뀌어도 컬럼 전체가 달라진 것이다.
     if (previous.emergencyAllowance != next.emergencyAllowance ||
         previous.emergencyResetFrequency != next.emergencyResetFrequency
@@ -265,6 +275,9 @@ fun Settings.withColumnsFrom(source: Settings, columns: Set<String>): Settings {
     if (SettingsColumn.WEEKLY_LIMIT_MS in columns) {
         result = result.copy(limit = result.limit.copy(weeklyLimitMinutes = source.limit.weeklyLimitMinutes))
     }
+    if (SettingsColumn.LIMIT_BOOST_DATE in columns || SettingsColumn.LIMIT_BASE in columns) {
+        result = result.copy(limitBoostDate = source.limitBoostDate, limitBase = source.limitBase)
+    }
     // 두 값이 한 jsonb 컬럼에 같이 들어간다(changedSettingsColumns의 같은 자리 참고).
     if (SettingsColumn.EMERGENCY_CONFIG in columns) {
         result = result.copy(
@@ -297,6 +310,31 @@ private fun decodeByDay(raw: JsonObject?, fallback: List<Int>): List<Int> {
             ?: fallback.getOrElse(index) { DEFAULT_LIMIT_MINUTES }
     }
 }
+
+/**
+ * 한도 네 컬럼. `settings` 행에도, 오늘만 올린 한도의 원래 값(`limit_base` jsonb)에도 같은 모양으로
+ * 들어간다 — 확장이 `limit_base`를 그대로 행에 펼쳐 되돌리기 때문이다.
+ */
+private fun encodeLimitColumns(config: LimitConfig): JsonObject = buildJsonObject {
+    put(SettingsColumn.DAILY_LIMIT_MS, config.dailyLimitMinutes * 60_000L)
+    put(
+        SettingsColumn.DAILY_LIMIT_BY_DAY,
+        buildJsonObject {
+            config.byDayMinutes.forEachIndexed { index, minutes -> put(index.toString(), minutes) }
+        },
+    )
+    put(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY, encodeFrequency(config.frequency))
+    put(SettingsColumn.WEEKLY_LIMIT_MS, config.weeklyLimitMinutes * 60_000L)
+}
+
+private fun decodeLimitColumns(raw: JsonObject, fallback: LimitConfig): LimitConfig = LimitConfig(
+    dailyLimitMinutes = raw[SettingsColumn.DAILY_LIMIT_MS]?.jsonPrimitive?.longOrNull?.let { (it / 60_000L).toInt() }
+        ?: fallback.dailyLimitMinutes,
+    byDayMinutes = decodeByDay(raw[SettingsColumn.DAILY_LIMIT_BY_DAY] as? JsonObject, fallback.byDayMinutes),
+    weeklyLimitMinutes = raw[SettingsColumn.WEEKLY_LIMIT_MS]?.jsonPrimitive?.longOrNull?.let { (it / 60_000L).toInt() }
+        ?: fallback.weeklyLimitMinutes,
+    frequency = decodeFrequency(raw[SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY]?.jsonPrimitive?.contentOrNull, fallback.frequency),
+)
 
 private fun decodeFrequency(raw: String?, fallback: LimitFrequency): LimitFrequency = when (raw) {
     "by_day" -> LimitFrequency.BY_DAY

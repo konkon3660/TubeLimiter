@@ -95,6 +95,8 @@ fun HomeScreen(
     limitMillis: Long,
     /** 주간 한도 모드면 [usedMillis]/[limitMillis]가 이번 주 누적과 주간 한도다. */
     weekly: Boolean = false,
+    /** 한도 카드 아래 덧붙일 줄(오늘만 올린 한도, 연속 시청 창). */
+    limitNotes: List<String> = emptyList(),
     blockReason: BlockReason?,
     focusEndMillis: Long?,
     focusDelayEndMillis: Long?,
@@ -140,6 +142,7 @@ fun HomeScreen(
             usedMillis = usedMillis,
             limitMillis = limitMillis,
             weekly = weekly,
+            limitNotes = limitNotes,
             emergencyRemaining = emergencyRemaining,
             monitoringEnabled = monitoringEnabled,
             blockReason = blockReason,
@@ -273,6 +276,7 @@ private fun UsageHeroCard(
     usedMillis: Long,
     limitMillis: Long,
     weekly: Boolean,
+    limitNotes: List<String>,
     emergencyRemaining: Int,
     monitoringEnabled: Boolean,
     blockReason: BlockReason?,
@@ -326,6 +330,7 @@ private fun UsageHeroCard(
             },
             equalHeight = true,
         )
+        limitNotes.forEach { HelperText(it) }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

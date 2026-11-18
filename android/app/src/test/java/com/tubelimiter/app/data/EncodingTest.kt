@@ -1,11 +1,26 @@
 package com.tubelimiter.app.data
 
+import com.tubelimiter.app.limit.LimitConfig
+import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EncodingTest {
+
+    @Test
+    fun `a limit config survives the round trip and garbage decodes to nothing`() {
+        val config = LimitConfig(
+            dailyLimitMinutes = 45,
+            byDayMinutes = listOf(10, 20, 30, -1, 50, 60, 70),
+            weeklyLimitMinutes = 333,
+            frequency = LimitFrequency.WEEKLY,
+        )
+        assertEquals(config, decodeLimitConfig(encodeLimitConfig(config)))
+        assertEquals(null, decodeLimitConfig("nope"))
+        assertEquals(null, decodeLimitConfig(null))
+    }
 
     @Test
     fun `a usage map survives a round trip`() {
