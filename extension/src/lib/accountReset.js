@@ -112,6 +112,8 @@ export const ACCOUNT_DELETE_REMOVED_KEYS = Object.freeze([
   'emergencyUsesBucketReported',
   // 같은 이유로 이번 주 다른 기기 사용량 캐시(주간 한도)도. 로그아웃에서 지우면 주간 한도가 리필된다.
   'weeklyUsageRemote',
+  // 다른 기기 상태 캐시. 남의 계정 기기 목록이 되므로 같이 지운다.
+  'otherDevices',
 
   // 로컬 데이터의 주인 표식. 값 자체가 지운 계정의 user_id라 남겨둘 이유가 없다.
   ACCOUNT_OWNER_KEY,
@@ -134,6 +136,8 @@ export const ACCOUNT_DELETE_PRESERVED_KEYS = Object.freeze([
   'isManuallyBlocked',
   // 이 브라우저의 연속 시청 창. 지우면 "계정 삭제·전환 = 창 리셋"이 된다.
   'sessionWindow',
+  // 이 브라우저의 기기 id(devices.device_id). 계정이 아니라 기기에서 온 값이다.
+  'deviceId',
   'shortsLimitBlocked',
 
   // 집중 모드(진행 중 · 지연 시작 대기 · 종료 요청)와 그 입력 폼 기억값

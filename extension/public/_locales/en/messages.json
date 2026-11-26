@@ -893,5 +893,25 @@
     "message": "This week $1 min · next week $2 min · target $3 min",
     "description": "$1/$2/$3: minutes (per day or per week, matching the limit style)."
   },
-  "options_hardcore_violation_taper": { "message": "stopping or changing the gradual cut" }
+  "options_hardcore_violation_taper": { "message": "stopping or changing the gradual cut" },
+  "device_kind_android": { "message": "Phone ($1)", "description": "$1: phone model." },
+  "device_kind_extension": {
+    "message": "PC extension ($1)",
+    "description": "$1: OS name, may be empty."
+  },
+  "device_warning_this_outdated": {
+    "message": "This extension is older than on your other device · please reload it"
+  },
+  "device_warning_outdated": {
+    "message": "$1: outdated · please update",
+    "description": "$1: device name."
+  },
+  "device_warning_silent": {
+    "message": "$1: silent for $2 h · it may be off or disabled",
+    "description": "$1: device name, $2: hours."
+  },
+  "device_warning_not_monitoring": {
+    "message": "$1: monitoring is off",
+    "description": "$1: device name."
+  }
 }

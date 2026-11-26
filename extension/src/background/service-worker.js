@@ -78,6 +78,7 @@ import {
 } from '../lib/sessionWindow.js';
 import { LIMIT_FIELDS } from '../lib/limitBoost.js';
 import { settleSettings } from '../lib/limitRaise.js';
+import { DEVICE_REPORT_INTERVAL_MS, FEATURE_LEVEL } from '../lib/deviceStatus.js';
 
 const MAX_ELAPSED_MS = 10 * 60 * 1000; // 비정상적으로 큰 elapsed 값 방어
 const DEFAULT_DAILY_LIMIT_MS = 30 * 60 * 1000;
@@ -926,7 +927,53 @@ async function syncUsageToSupabaseInner(force = false) {
     remoteTodayUses
   );
   await refreshWeeklyUsageRemote(user, today);
+  await reportDeviceIfDue(user);
   return true;
+}
+
+// 5분마다 이 브라우저 상태를 서버 devices에 올리고, 같은 계정의 다른 기기 상태를 받아 캐시한다
+// (lib/deviceStatus.js). 실패해도 차단과 무관하니 기록만 남긴다. 안드로이드 reportDeviceIfDue와 같은 일.
+let lastDeviceReportAt = 0;
+
+async function reportDeviceIfDue(user) {
+  if (Date.now() - lastDeviceReportAt < DEVICE_REPORT_INTERVAL_MS) return;
+  lastDeviceReportAt = Date.now();
+  const deviceId = await ensureDeviceId();
+  const { error } = await supabase.from('devices').upsert(
+    {
+      user_id: user.id,
+      device_id: deviceId,
+      kind: 'extension',
+      label: self.navigator?.userAgentData?.platform || '',
+      feature_level: FEATURE_LEVEL,
+      monitoring: true,
+      last_seen_at: new Date().toISOString()
+    },
+    { onConflict: 'user_id,device_id' }
+  );
+  if (error) {
+    await recordFailure(DiagnosticKind.SYNC_SETTINGS, 'device', error);
+    return;
+  }
+  const { data, error: readError } = await supabase
+    .from('devices')
+    .select('device_id, kind, label, feature_level, monitoring, last_seen_at')
+    .eq('user_id', user.id)
+    .neq('device_id', deviceId);
+  if (readError) {
+    await recordFailure(DiagnosticKind.SYNC_SETTINGS, 'device_read', readError);
+    return;
+  }
+  await setStorage({ otherDevices: data || [] });
+}
+
+/** 이 브라우저의 고유 id. 계정과 무관한 기기 값이라 계정이 바뀌어도 남긴다. */
+async function ensureDeviceId() {
+  const { deviceId } = await getStorage(['deviceId']);
+  if (deviceId) return deviceId;
+  const created = crypto.randomUUID();
+  await setStorage({ deviceId: created });
+  return created;
 }
 
 // 주간 한도용으로 이번 주 앞 날짜들의 서버 사용량(모든 기기 합)을 캐시한다. 오늘 몫은 위 RPC

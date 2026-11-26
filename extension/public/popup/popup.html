@@ -59,6 +59,8 @@
         <!-- 로그인했는데 마지막 동기화 성공이 24시간을 넘겼을 때만 뜨는 한 줄. 겁주지 않고
            사실만 말한다 — 그냥 오프라인이었을 수도 있다. 판정은 lib/syncDiagnostics.js. -->
         <div id="syncWarning" class="sync-warning" style="display: none"></div>
+        <!-- 다른 기기 상태 경고(옛 버전·응답 없음·감시 꺼짐). lib/deviceStatus.js가 판정한다. -->
+        <div id="deviceWarnings"></div>
 
         <div id="streakSection" style="display: none">
           <div class="streak-hero">

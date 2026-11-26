@@ -105,6 +105,12 @@
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
+    <string name="device_kind_android">Phone (%1$s)</string>
+    <string name="device_kind_extension">PC extension (%1$s)</string>
+    <string name="device_warning_this_outdated">This app is older than on your other device · please update</string>
+    <string name="device_warning_outdated">%1$s: outdated · please update (reload the extension)</string>
+    <string name="device_warning_silent">%1$s: silent for %2$d h · it may be off or disabled</string>
+    <string name="device_warning_not_monitoring">%1$s: monitoring is off</string>
     <string name="home_streak_missed_once">One miss forgiven · keep today and the streak goes on, miss again and it resets</string>
     <string name="home_raise_pending">Limit raise pending · applies in %1$s</string>
     <string name="home_raise_cancel">Cancel</string>

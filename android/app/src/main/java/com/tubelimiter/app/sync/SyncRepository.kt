@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.Instant
 
 private const val TAG = "SyncRepository"
 
@@ -246,6 +247,41 @@ class SyncRepository(
             settingsStore.resetSyncedToDefaults()
         }
         plan.ownerToStore?.let { stateStore.setAccountOwner(it) }
+    }
+
+    /**
+     * 이 기기 상태를 서버 `devices`에 적고, 같은 계정의 다른 기기 상태를 읽어 캐시한다
+     * ([DeviceStatus] 파일 주석). 실패해도 차단과 무관하니 기록만 남기고 넘어간다.
+     */
+    suspend fun reportDevice(deviceId: String, label: String, monitoring: Boolean): Boolean {
+        val userId = activeUserIdOrNull() ?: return false
+        return runCatching {
+            postgrest["devices"].upsert(
+                buildJsonObject {
+                    put("user_id", userId)
+                    put("device_id", deviceId)
+                    put("kind", DEVICE_KIND_ANDROID)
+                    put("label", label)
+                    put("feature_level", FEATURE_LEVEL)
+                    put("monitoring", monitoring)
+                    put("last_seen_at", Instant.now().toString())
+                },
+            ) { onConflict = "user_id,device_id" }
+            val others = postgrest["devices"]
+                .select(Columns.list(DEVICE_COLUMNS)) {
+                    filter {
+                        eq("user_id", userId)
+                        neq("device_id", deviceId)
+                    }
+                }
+                .decodeList<RemoteDevice>()
+            stateStore.saveOtherDevices(others.mapNotNull { it.toDeviceStatus() })
+            true
+        }.getOrElse {
+            Log.w(TAG, "device report failed", it)
+            recordFailure(DiagnosticKind.SYNC_SETTINGS, it, "device")
+            false
+        }
     }
 
     suspend fun pullStreak(): Boolean {

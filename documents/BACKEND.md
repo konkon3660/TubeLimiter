@@ -129,6 +129,10 @@
 
 **안드로이드에는 아직 이 가드가 없다.** `AppState.clearAccountData`는 로그아웃·계정 삭제 경로만 있고, 주인 표식(`accountUserId` 대응 키)이나 전환 판정에 해당하는 코드가 없다. 확장에서 A→B 전환을 하면 정리되지만 같은 폰에서 계정을 바꾸면 위 세 가지 오염이 그대로 남는다. 포팅할 때는 위 5번(남기는 키)을 먼저 맞춰야 한다 — 지우는 쪽만 베끼면 계정 전환이 집중 모드 탈출구가 된다.
 
+### `devices` (user_id + device_id PK, 기기당 1행)
+
+`kind`(`'android'`|`'extension'`), `label`(폰 모델명 / OS), `feature_level`, `monitoring`, `last_seen_at`. 각 기기가 **5분마다** 자기 행을 upsert하고 같은 계정의 다른 행을 읽어 캐시한다(확장 `otherDevices`, 안드로이드 `other_devices` — 계정 전환·삭제에서 지우고, 기기 id는 남긴다). 경고는 기기마다 가장 급한 하나: 12시간 넘게 소식 없음 > `feature_level`이 이 기기보다 낮음(옛 버전) > `monitoring = false`. 다른 기기가 더 높으면 "이 기기를 업데이트". **`feature_level`은 두 클라이언트가 같이 올리는 계약 숫자다** — 동작이 바뀌는 릴리스마다 확장 `lib/deviceStatus.js`와 안드로이드 `sync/DeviceStatus.kt`의 `FEATURE_LEVEL`을 같이 올린다.
+
 ### `streaks` (user_id PK, 1행/유저)
 
 `current_streak`, `best_streak`, `last_result_date`, `total_success_days`, `xp`, 그리고 완벽한 날(긴급 시청 0회) 집계인 `perfect_days`, `current_perfect_streak`, `best_perfect_streak`.

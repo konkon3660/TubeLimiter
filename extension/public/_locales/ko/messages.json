@@ -948,5 +948,25 @@
     "message": "이번 주 $1분 · 다음 주 $2분 · 목표 $3분",
     "description": "$1/$2/$3: minutes (per day or per week, matching the limit style)."
   },
-  "options_hardcore_violation_taper": { "message": "감량 목표 그만두기·바꾸기" }
+  "options_hardcore_violation_taper": { "message": "감량 목표 그만두기·바꾸기" },
+  "device_kind_android": { "message": "폰($1)", "description": "$1: phone model." },
+  "device_kind_extension": {
+    "message": "PC 확장($1)",
+    "description": "$1: OS name, may be empty."
+  },
+  "device_warning_this_outdated": {
+    "message": "이 확장이 다른 기기보다 옛 버전이에요 · 새로고침해 주세요"
+  },
+  "device_warning_outdated": {
+    "message": "$1: 옛 버전이에요 · 업데이트해 주세요",
+    "description": "$1: device name."
+  },
+  "device_warning_silent": {
+    "message": "$1: $2시간째 소식이 없어요 · 꺼져 있거나 비활성일 수 있어요",
+    "description": "$1: device name, $2: hours."
+  },
+  "device_warning_not_monitoring": {
+    "message": "$1: 감시가 꺼져 있어요",
+    "description": "$1: device name."
+  }
 }

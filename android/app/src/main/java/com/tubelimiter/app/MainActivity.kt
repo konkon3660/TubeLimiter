@@ -85,10 +85,15 @@ import com.tubelimiter.app.permission.PermissionChecker
 import com.tubelimiter.app.permission.allGranted
 import com.tubelimiter.app.permission.requiredPermissions
 import com.tubelimiter.app.service.UsageMonitorService
+import com.tubelimiter.app.sync.DEVICE_KIND_EXTENSION
+import com.tubelimiter.app.sync.DeviceStatus
+import com.tubelimiter.app.sync.DeviceWarning
+import com.tubelimiter.app.sync.FEATURE_LEVEL
 import com.tubelimiter.app.sync.RemoteDailyUsageRow
 import com.tubelimiter.app.sync.SettingsSaveResult
 import com.tubelimiter.app.sync.SyncRepository
 import com.tubelimiter.app.sync.combinedUsedMillis
+import com.tubelimiter.app.sync.deviceWarnings
 import com.tubelimiter.app.sync.mergeHistories
 import com.tubelimiter.app.sync.usageSyncStatus
 import com.tubelimiter.app.ui.AuthScreen
@@ -507,6 +512,9 @@ fun AppRoot() {
                     limitMillis = progress.limitMillis,
                     limitNotes = limitNotes,
                     raiseReadyAtMillis = settings.limitRaiseRequest?.readyAtMillis,
+                    deviceWarnings = deviceWarnings(state.otherDevices, FEATURE_LEVEL, nowMillis).map { warning ->
+                        deviceWarningText(context, warning)
+                    },
                     onCancelRaise = { editSettings { it.copy(limitRaiseRequest = null) } },
                     blockReason = blockReason,
                     focusEndMillis = state.focusEndMillis,
@@ -773,4 +781,20 @@ private fun RaiseReasonDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.raise_reason_cancel)) }
         },
     )
+}
+
+private fun deviceName(context: Context, device: DeviceStatus): String =
+    if (device.kind == DEVICE_KIND_EXTENSION) {
+        context.getString(R.string.device_kind_extension, device.label)
+    } else {
+        context.getString(R.string.device_kind_android, device.label)
+    }
+
+private fun deviceWarningText(context: Context, warning: DeviceWarning): String = when (warning) {
+    DeviceWarning.ThisDeviceOutdated -> context.getString(R.string.device_warning_this_outdated)
+    is DeviceWarning.Outdated -> context.getString(R.string.device_warning_outdated, deviceName(context, warning.device))
+    is DeviceWarning.Silent ->
+        context.getString(R.string.device_warning_silent, deviceName(context, warning.device), warning.hours)
+    is DeviceWarning.NotMonitoring ->
+        context.getString(R.string.device_warning_not_monitoring, deviceName(context, warning.device))
 }

@@ -132,6 +132,8 @@ fun HomeScreen(
     usageSync: UsageSyncStatus? = null,
     syncBusy: Boolean = false,
     onSyncUsage: () -> Unit = {},
+    /** 다른 기기 상태 경고(옛 버전·응답 없음·감시 꺼짐), 이미 문장으로 만든 것. */
+    deviceWarnings: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
     val active = focusEndMillis != null && nowMillis < focusEndMillis
@@ -142,6 +144,7 @@ fun HomeScreen(
         // 감시 경고가 동기화 경고보다 위다 — "기록이 안 올라간다"보다 "지금 안 막힌다"가 급하다.
         if (monitorWarning != null) MonitorWarningBanner(monitorWarning, onFixPermissions)
         if (syncWarning != null) SyncWarningBanner(syncWarning)
+        deviceWarnings.forEach { InlineBanner(message = it, icon = R.drawable.ic_warning, tone = StatusTone.WARNING) }
         UsageHeroCard(
             usedMillis = usedMillis,
             limitMillis = limitMillis,

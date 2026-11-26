@@ -15,6 +15,35 @@ import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
 import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES, sessionWindowEnd } from '../lib/sessionWindow.js';
 import { raiseReadyAt } from '../lib/limitRaise.js';
+import { deviceWarnings, FEATURE_LEVEL } from '../lib/deviceStatus.js';
+
+function deviceName(device) {
+  return t(device.kind === 'android' ? 'device_kind_android' : 'device_kind_extension', [
+    device.label || ''
+  ]);
+}
+
+/** 다른 기기 경고를 한 줄씩 그린다. 문구 키를 표로 적어 둬서 i18n 테스트가 쓰임을 확인할 수 있다. */
+async function renderDeviceWarnings() {
+  const { otherDevices } = await getStorage(['otherDevices']);
+  const container = document.getElementById('deviceWarnings');
+  container.replaceChildren(
+    ...deviceWarnings(otherDevices, FEATURE_LEVEL, Date.now()).map((warning) => {
+      const line = document.createElement('div');
+      line.className = 'sync-warning';
+      line.textContent =
+        warning.type === 'thisOutdated'
+          ? t('device_warning_this_outdated')
+          : warning.type === 'silent'
+            ? t('device_warning_silent', [deviceName(warning.device), String(warning.hours)])
+            : warning.type === 'outdated'
+              ? t('device_warning_outdated', [deviceName(warning.device)])
+              : t('device_warning_not_monitoring', [deviceName(warning.device)]);
+      return line;
+    })
+  );
+}
+renderDeviceWarnings();
 
 document.getElementById('cancelRaiseButton').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'cancelLimitRaise' }).catch(() => {});

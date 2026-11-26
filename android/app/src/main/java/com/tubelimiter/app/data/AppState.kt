@@ -20,13 +20,17 @@ import com.tubelimiter.app.limit.LimitHistoryEntry
 import com.tubelimiter.app.limit.SessionWindow
 import com.tubelimiter.app.limit.planLimitHistoryUpdate
 import com.tubelimiter.app.permission.AppPermission
+import com.tubelimiter.app.sync.DeviceStatus
 import com.tubelimiter.app.sync.PendingSettings
 import com.tubelimiter.app.sync.RemoteDailyUsageRow
+import com.tubelimiter.app.sync.decodeDevices
 import com.tubelimiter.app.sync.decodePendingSettings
+import com.tubelimiter.app.sync.encodeDevices
 import com.tubelimiter.app.sync.encodePendingSettings
 import com.tubelimiter.app.sync.mergeMillisByDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 private val KEY_USAGE_HISTORY = stringPreferencesKey("usage_history")
 private val KEY_USAGE_HISTORY_HOURLY = stringPreferencesKey("usage_history_hourly")
@@ -132,6 +136,12 @@ private val KEY_MONITOR_MISSING_PERMISSIONS = stringPreferencesKey("monitor_miss
  */
 private val KEY_ACCOUNT_OWNER = stringPreferencesKey("account_user_id")
 
+/** 이 기기의 고유 id(서버 `devices`의 device_id). 계정과 무관한 기기 값이라 계정이 바뀌어도 남긴다. */
+private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
+
+/** 같은 계정의 다른 기기 상태 캐시 — [com.tubelimiter.app.sync.DeviceStatus]. */
+private val KEY_OTHER_DEVICES = stringPreferencesKey("other_devices")
+
 /** How many days of usage history to keep for the dashboard. */
 const val HISTORY_RETENTION_DAYS = 60
 
@@ -194,6 +204,9 @@ internal val ACCOUNT_DATA_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_PENDING_SETTINGS,
     KEY_PENDING_SETTINGS_REJECTED,
 
+    // 다른 기기 상태 캐시. 남의 계정 기기 목록이 되므로 같이 지운다.
+    KEY_OTHER_DEVICES,
+
     // 주인 표식. 계정 삭제에서는 값 자체가 사라진 계정의 user_id라 남겨둘 이유가 없고,
     // 계정 전환에서는 곧바로 새 주인으로 덮어쓴다.
     KEY_ACCOUNT_OWNER,
@@ -240,6 +253,8 @@ internal val ACCOUNT_PRESERVED_STATE_KEYS: List<Preferences.Key<*>> = listOf(
     // 감시 서비스의 심박. 계정이 아니라 이 기기의 감시가 언제 돌았는지이고, 지우면 그 순간
     // 경고 판정의 기준점이 사라진다.
     KEY_MONITOR_HEARTBEAT_AT,
+    // 기기 id는 이 기기에서 온 값이다.
+    KEY_DEVICE_ID,
     KEY_MONITOR_MISSING_PERMISSIONS,
 )
 
@@ -306,6 +321,8 @@ data class RuntimeState(
      * 알려야 하는 쪽은 빠른 쪽이다.
      */
     val monitorMissingPermissions: List<AppPermission> = emptyList(),
+    /** 같은 계정의 다른 기기 상태(마지막으로 서버에서 읽은 값). */
+    val otherDevices: List<DeviceStatus> = emptyList(),
     /** 이 기기의 로컬 데이터 주인(user_id). 한 번도 로그인한 적이 없으면 null — [KEY_ACCOUNT_OWNER] 참고. */
     val accountOwnerUserId: String? = null,
     /** 아직 서버에 못 올린 설정 편집분. 없으면 null. */
@@ -405,6 +422,7 @@ class AppState(private val context: Context) {
         // 이 빌드가 모르는 이름은 버린다(예전 버전이 남긴 값이 열거형 파싱에서 앱을 세우면 안 된다).
         // 저장이 Set이라 순서를 잃으므로 열거형 선언 순서로 되돌린다 — 화면 문구가 실행할 때마다
         // 순서를 바꾸면 안 된다.
+        otherDevices = decodeDevices(this[KEY_OTHER_DEVICES]),
         monitorMissingPermissions = decodeStringSet(this[KEY_MONITOR_MISSING_PERMISSIONS])
             .let { names -> AppPermission.entries.filter { it.name in names } },
         accountOwnerUserId = this[KEY_ACCOUNT_OWNER],
@@ -708,6 +726,17 @@ class AppState(private val context: Context) {
      * 직후에만 쓴다([com.tubelimiter.app.sync.SyncRepository.pullSettings] 참고).
      */
     suspend fun setAccountOwner(userId: String) = edit { it[KEY_ACCOUNT_OWNER] = userId }
+
+    /** 이 기기의 id. 처음 부를 때 만들어 두고 이후로는 같은 값을 돌려준다. */
+    suspend fun ensureDeviceId(): String {
+        var id: String? = null
+        edit { prefs ->
+            id = prefs[KEY_DEVICE_ID] ?: UUID.randomUUID().toString().also { prefs[KEY_DEVICE_ID] = it }
+        }
+        return id!!
+    }
+
+    suspend fun saveOtherDevices(devices: List<DeviceStatus>) = edit { it[KEY_OTHER_DEVICES] = encodeDevices(devices) }
 
     /** 오프라인 편집 대기분을 통째로 갈아끼운다. null이면 지운다(= 서버에 다 올렸다). */
     suspend fun savePendingSettings(pending: PendingSettings?) = edit { prefs ->

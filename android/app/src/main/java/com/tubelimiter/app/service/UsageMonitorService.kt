@@ -66,6 +66,7 @@ import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
 import com.tubelimiter.app.permission.requiredPermissions
+import com.tubelimiter.app.sync.DEVICE_REPORT_INTERVAL_MILLIS
 import com.tubelimiter.app.sync.SyncRepository
 import com.tubelimiter.app.sync.combinedUsedMillis
 import com.tubelimiter.app.sync.otherDeviceEmergencyUses
@@ -145,6 +146,7 @@ class UsageMonitorService : Service() {
     private var nudgeId = 100
     private var lastSettingsPullAt = 0L
     private var lastDailyUsageSyncAt = 0L
+    private var lastDeviceReportAt = 0L
 
     /** When the previous tick settled usage, so a tick can tell which slice of its own window an
      * emergency pass covered. Null after a restart - that tick simply attributes nothing. */
@@ -423,6 +425,7 @@ class UsageMonitorService : Service() {
                 runCatching {
                     refreshSettingsFromServer(now)
                     refreshDailyUsageSync(now, today, todayKey, localUsedMillis, settingsStore.settings.first())
+                    reportDeviceIfDue(now, settingsStore.settings.first())
                 }.onFailure { Log.e(TAG, "Server sync failed", it) }
             }
         }
@@ -553,6 +556,14 @@ class UsageMonitorService : Service() {
             syncedTodayUses = localUsesToday,
         )
         stateStore.recordEmergencyUsesFromOtherDevices(emergencyResetKey(frequency, today), otherDevices)
+    }
+
+    /** 5분마다 이 기기 상태를 올리고 다른 기기 상태를 받아 온다(sync/DeviceStatus.kt). */
+    private suspend fun reportDeviceIfDue(now: Long, settings: Settings) {
+        if (now - lastDeviceReportAt < DEVICE_REPORT_INTERVAL_MILLIS) return
+        lastDeviceReportAt = now
+        val monitoring = settings.monitoringEnabled && lastMissingPermissions.isNullOrEmpty()
+        sync.reportDevice(stateStore.ensureDeviceId(), Build.MODEL.orEmpty(), monitoring)
     }
 
     /**

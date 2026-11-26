@@ -123,7 +123,22 @@ create table if not exists achievements (
   primary key (user_id, key)
 );
 
+-- 기기 상태: 각 기기가 5분마다 자기 행을 덮어쓴다(lib/deviceStatus.js, sync/DeviceStatus.kt). 다른 기기가
+-- 읽어 "옛 버전"(feature_level이 낮음)·"응답 없음"(last_seen_at이 오래됨)·"감시 꺼짐"을 띄운다.
+-- feature_level은 두 클라이언트가 같이 올리는 계약 숫자다.
+create table if not exists devices (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  device_id text not null,
+  kind text not null, -- 'android' | 'extension'
+  label text not null default '',
+  feature_level integer not null default 0,
+  monitoring boolean not null default true,
+  last_seen_at timestamptz not null default now(),
+  primary key (user_id, device_id)
+);
+
 alter table daily_usage enable row level security;
+alter table devices enable row level security;
 alter table settings enable row level security;
 alter table streaks enable row level security;
 alter table achievements enable row level security;
@@ -138,6 +153,10 @@ create policy "settings: owner rw" on settings
 
 drop policy if exists "streaks: owner rw" on streaks;
 create policy "streaks: owner rw" on streaks
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "devices: owner rw" on devices;
+create policy "devices: owner rw" on devices
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "achievements: owner rw" on achievements;
