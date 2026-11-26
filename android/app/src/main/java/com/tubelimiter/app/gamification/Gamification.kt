@@ -94,7 +94,22 @@ data class StreakRecord(
     val perfectDays: Int = 0,
     val currentPerfectStreak: Int = 0,
     val bestPerfectStreak: Int = 0,
+    /** 직전에 정산한 날이 봐준 실패였다 — 오늘도 실패하면 [currentStreak]이 0이 된다([nextStreakState]). */
+    val missedOnce: Boolean = false,
 )
+
+/**
+ * "두 번 연속만 아니면" 스트릭. 실패한 날 하나는 봐준다 — 스트릭이 0이 되지 않고 그대로 멈춘다(늘지는
+ * 않는다). 다음 날 지키면 이어서 늘고, 또 실패하면 그때 0이 된다.
+ *
+ * 예전에는 하루 실패하면 곧바로 0이었고, 잃을 게 없어지니 다음 날도 무너졌다. 하루 일탈이 연쇄로
+ * 번지는 걸 끊으려는 규칙이다. 완벽한 날 연속은 그대로 엄격하다. 확장 `nextStreakState`와 같은 규칙.
+ */
+fun nextStreakState(currentStreak: Int, missedOnce: Boolean, success: Boolean): Pair<Int, Boolean> = when {
+    success -> currentStreak + 1 to false
+    !missedOnce && currentStreak > 0 -> currentStreak to true
+    else -> 0 to false
+}
 
 data class RolloverResult(
     val success: Boolean,
@@ -135,7 +150,7 @@ fun applyDayRollover(
         return RolloverResult(success, perfect, previous, emptyList())
     }
 
-    val nextStreak = if (success) previous.currentStreak + 1 else 0
+    val (nextStreak, missedOnce) = nextStreakState(previous.currentStreak, previous.missedOnce, success)
     val nextPerfectStreak = if (perfect) previous.currentPerfectStreak + 1 else 0
     val milestones = if (success) STREAK_MILESTONES.filter { it == nextStreak } else emptyList()
     val perfectMilestones =
@@ -156,6 +171,7 @@ fun applyDayRollover(
         perfectDays = previous.perfectDays + if (perfect) 1 else 0,
         currentPerfectStreak = nextPerfectStreak,
         bestPerfectStreak = maxOf(previous.bestPerfectStreak, nextPerfectStreak),
+        missedOnce = missedOnce,
     )
     return RolloverResult(success, perfect, record, milestones, perfectMilestones)
 }

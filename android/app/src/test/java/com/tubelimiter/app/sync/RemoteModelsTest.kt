@@ -456,6 +456,7 @@ class RemoteModelsTest {
                 "perfect_days",
                 "current_perfect_streak",
                 "best_perfect_streak",
+                "missed_once",
             ),
             payload.keys,
         )

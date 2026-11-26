@@ -871,5 +871,6 @@
     "message": "Limit raise pending · applies in $1",
     "description": "$1: m:ss countdown."
   },
-  "popup_raise_cancel": { "message": "Cancel" }
+  "popup_raise_cancel": { "message": "Cancel" },
+  "popup_streak_missed_once": { "message": "One miss forgiven · keep today and the streak goes on" }
 }

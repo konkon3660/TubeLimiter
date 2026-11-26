@@ -24,14 +24,31 @@ class GamificationTest {
     }
 
     @Test
-    fun `exceeding the limit resets the streak but keeps best and totals`() {
-        val previous = StreakRecord(currentStreak = 9, bestStreak = 12, totalSuccessDays = 40)
+    fun `a second miss in a row resets the streak but keeps best and totals`() {
+        // 어제가 이미 봐준 실패였다 — 오늘도 넘기면 0이다.
+        val previous = StreakRecord(currentStreak = 9, bestStreak = 12, totalSuccessDays = 40, missedOnce = true)
         val result = applyDayRollover(previous, "2026-09-02", minutesToMillis(90), limit)
 
         assertFalse(result.success)
         assertEquals(0, result.record.currentStreak)
+        assertEquals(false, result.record.missedOnce)
         assertEquals(12, result.record.bestStreak)
         assertEquals(40, result.record.totalSuccessDays)
+    }
+
+    @Test
+    fun `one miss is forgiven - the streak holds and the next good day extends it`() {
+        val previous = StreakRecord(currentStreak = 9, bestStreak = 12, totalSuccessDays = 40)
+        val missed = applyDayRollover(previous, "2026-09-02", minutesToMillis(90), limit).record
+        assertEquals(9, missed.currentStreak)
+        assertEquals(true, missed.missedOnce)
+        assertEquals(40, missed.totalSuccessDays)
+
+        val kept = applyDayRollover(missed, "2026-09-03", minutesToMillis(10), limit).record
+        assertEquals(10, kept.currentStreak)
+        assertEquals(false, kept.missedOnce)
+        // 스트릭이 없으면 봐줄 것도 없다.
+        assertEquals(Pair(0, false), nextStreakState(0, false, false))
     }
 
     @Test

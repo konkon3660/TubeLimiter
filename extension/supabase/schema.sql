@@ -106,6 +106,9 @@ create table if not exists streaks (
 -- 기존 설치에 완벽한 날 컬럼 추가 (이미 있으면 무시)
 alter table streaks add column if not exists perfect_days integer not null default 0;
 alter table streaks add column if not exists current_perfect_streak integer not null default 0;
+-- "두 번 연속만 아니면" 스트릭: 직전 정산일이 봐준 실패였는지. 실패 하나는 current_streak을 0으로 만들지
+-- 않고 멈추게만 하고 이걸 켠다. 다음 날도 실패하면 그때 0이다(lib/gamification.js nextStreakState).
+alter table streaks add column if not exists missed_once boolean not null default false;
 alter table streaks add column if not exists best_perfect_streak integer not null default 0;
 
 create table if not exists achievements (

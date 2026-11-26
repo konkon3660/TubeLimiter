@@ -135,6 +135,7 @@
 - 긴급 시청 시간과 횟수는 **날짜별 로컬 기록**(확장 `emergency_history`, 안드로이드 `emergency_history`/`emergency_uses_history` DataStore 키)과 **서버 합계**(`daily_usage.emergency_ms` / `emergency_uses`) 양쪽에 있다. 롤오버 판정(`isDaySuccess`/`isPerfectDay`)은 로컬 기록으로 한다 — 그 날을 실제로 시청한 기기가 자기 몫을 아는 유일한 쪽이기 때문. 서버 합계는 잔여 횟수 게이트(위 daily_usage 절)와 대시보드 병합에 쓴다.
 - 대시보드의 날짜별 병합은 시간과 횟수를 **둘 다** 서버에서 가져와 `max(로컬, 서버)`로 합친다(확장 `lib/historyMerge.js`, 안드로이드 `sync/HistoryMerge.kt`). 횟수를 안 읽던 시절에는 폰에서 긴급 시청을 발급만 받고 안 본 날(`emergency_ms = 0`, `emergency_uses = 1`)이 확장 히트맵에서 "완벽한 날"로 둔갑했다. 로컬·서버 어디에도 기록이 없는 날만 횟수를 "모름"으로 두고 화면에 표시하지 않는다 — 0회로 채우면 "긴급 시청 없이 넘긴 날"이라는 없는 사실을 적게 된다.
 
+- **"두 번 연속만 아니면" 스트릭** (`missed_once`): 실패한 날 하나는 `current_streak`을 0으로 만들지 않고 그대로 멈추게 하고(늘지는 않는다) `missed_once`를 켠다. 다음 날 지키면 이어서 늘고 꺼지며, 또 실패하면 그때 0. 하루 일탈이 연쇄로 번지는 걸 끊으려는 규칙이다. 완벽한 날 연속은 그대로 엄격하다. 하드코어 해제로 스트릭을 리셋할 때 같이 끈다. 판정: 확장 `gamification.js` `nextStreakState`, 안드로이드 `Gamification.kt` 동명 함수.
 - 자정(4시 컷오프 기준) 롤오버 때 그날 성공/실패 판정 후 갱신, 두 클라이언트 모두 구현됨(안드로이드 `SyncRepository.pushStreak`, 확장 `gamification.js`).
 - **정산에 쓰는 한도는 그날의 스냅샷이다** (확장 `lib/limitHistory.js`의 `planRolloverLimits`, 안드로이드 `limit/LimitHistory.kt`의 동명 함수 — 한쪽만 고치면 갈라지는 계약). 히트맵은 스냅샷으로 그리는데 정산만 현재 설정으로 하면, 며칠 안 켠 사이 한도를 바꿨을 때 **같은 날을 히트맵과 스트릭이 반대로 판정한다.** 스냅샷이 없는 날(기능 이전, 또는 그 기기에서 시청하지 않은 날)만 현재 설정으로 근사한다. `streaks` 행은 두 클라이언트가 공유하므로 규칙이 갈라지면 나중에 로그인한 기기가 앞선 판정을 덮어쓴다.
 - 병합 규칙: 각 클라이언트는 로그인 직후 pull 해서 로컬보다 서버 기록이 "더 진행된" 경우 그걸 채택(`SyncRepository.mergeStreaks` 참고) — 두 기기를 오가며 써도 기록이 뒤로 가지 않게.

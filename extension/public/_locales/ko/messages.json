@@ -928,5 +928,6 @@
     "message": "한도 올리기 대기 중 · $1 후 적용",
     "description": "$1: m:ss countdown."
   },
-  "popup_raise_cancel": { "message": "취소" }
+  "popup_raise_cancel": { "message": "취소" },
+  "popup_streak_missed_once": { "message": "어제 한 번 놓쳤어요 · 오늘 지키면 스트릭이 이어져요" }
 }

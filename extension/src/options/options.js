@@ -1095,7 +1095,7 @@ async function init() {
       if (plan.resetStreak) {
         await supabase
           .from('streaks')
-          .update({ current_streak: 0, current_perfect_streak: 0 })
+          .update({ current_streak: 0, current_perfect_streak: 0, missed_once: false })
           .eq('user_id', currentUserId);
       }
       await clearPendingSettings();

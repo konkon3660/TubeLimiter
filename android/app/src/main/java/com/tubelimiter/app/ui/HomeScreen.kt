@@ -613,6 +613,7 @@ private fun StreakSummaryCard(streak: StreakRecord) {
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (streak.missedOnce) HelperText(stringResource(R.string.home_streak_missed_once))
                 LinearProgressIndicator(
                     progress = {
                         if (progress.xpForNextLevel == 0) {

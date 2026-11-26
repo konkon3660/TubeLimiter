@@ -480,6 +480,8 @@ async function renderRemote() {
     const currentStreak = streak?.current_streak || 0;
 
     document.getElementById('streakNumber').textContent = currentStreak;
+    // 봐준 실패가 걸려 있으면 "오늘 지키면 이어진다"를 알린다(lib/gamification.js nextStreakState).
+    document.getElementById('streakGrace').style.display = streak?.missed_once ? '' : 'none';
     // "N일 연속 · 최고 M일"은 어순도 단복수도 언어마다 다르므로 조각을 잇지 않고 한 줄을 통째로
     // 만든다. 단복수는 위에 큼직하게 뜨는 현재 연속 일수로 가르고($1은 최고 기록 쪽이다).
     document.getElementById('streakCaption').textContent = t(

@@ -280,7 +280,7 @@ async function flushPendingSettings(userId) {
   if (plan.resetStreak) {
     const { error: streakError } = await supabase
       .from('streaks')
-      .update({ current_streak: 0, current_perfect_streak: 0 })
+      .update({ current_streak: 0, current_perfect_streak: 0, missed_once: false })
       .eq('user_id', userId);
     // 설정은 이미 올라갔으므로 대기분은 비운다. 스트릭 리셋만 실패한 건 진단에 남기고 넘어간다 —
     // 여기서 대기분을 유지하면 설정 upsert가 30초마다 무한히 되풀이된다.
@@ -788,7 +788,7 @@ async function checkHardcoreDisableCooldown() {
   // best_perfect_streak은 지난 성과라 보존).
   const { error: streakError } = await supabase
     .from('streaks')
-    .update({ current_streak: 0, current_perfect_streak: 0 })
+    .update({ current_streak: 0, current_perfect_streak: 0, missed_once: false })
     .eq('user_id', user.id);
   // 여기가 조용히 실패하면 "끄면 연속 기록이 초기화된다"는 경고가 허언이 되는데, 지금까지는
   // 반환값을 아예 안 봐서 실패해도 아무 데도 안 남았다.

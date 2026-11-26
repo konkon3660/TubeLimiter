@@ -94,6 +94,19 @@ export function isPerfectDay(usageMs, limitMs, emergencyMs = 0, emergencyUses = 
  * 완벽한 날 스트릭(perfect)도 같은 방식으로 별도 관리된다 — 긴급 시청을 쓴 날은 성공이지만
  * 완벽하진 않으므로 current_streak은 이어지고 current_perfect_streak만 0으로 끊긴다.
  */
+/**
+ * "두 번 연속만 아니면" 스트릭. 실패한 날 하나는 봐준다 — 스트릭이 0이 되지 않고 그대로 멈춘다(늘지는
+ * 않는다). 다음 날 지키면 이어서 늘고, 또 실패하면 그때 0이 된다. 하루 일탈이 연쇄로 번지는 걸 끊으려는
+ * 규칙이고, 완벽한 날 연속은 그대로 엄격하다. 안드로이드 Gamification.kt nextStreakState와 같은 규칙.
+ *
+ * @returns {{streak: number, missedOnce: boolean}}
+ */
+export function nextStreakState(currentStreak, missedOnce, success) {
+  if (success) return { streak: currentStreak + 1, missedOnce: false };
+  if (!missedOnce && currentStreak > 0) return { streak: currentStreak, missedOnce: true };
+  return { streak: 0, missedOnce: false };
+}
+
 export async function applyDayRollover(
   supabase,
   userId,
@@ -125,7 +138,11 @@ export async function applyDayRollover(
     return { success, perfect, streak: prev, unlockedAchievements: [] };
   }
 
-  const nextStreak = success ? prev.current_streak + 1 : 0;
+  const { streak: nextStreak, missedOnce } = nextStreakState(
+    prev.current_streak,
+    !!prev.missed_once,
+    success
+  );
   const nextBest = Math.max(prev.best_streak, nextStreak);
   const nextTotalSuccess = prev.total_success_days + (success ? 1 : 0);
   // 완벽한 날 관련 필드는 기존 행(스키마 마이그레이션 전에 생긴 행)에 없을 수 있어 기본값 처리
@@ -157,7 +174,8 @@ export async function applyDayRollover(
     xp: nextXp,
     perfect_days: nextPerfectDays,
     current_perfect_streak: nextPerfectStreak,
-    best_perfect_streak: nextBestPerfect
+    best_perfect_streak: nextBestPerfect,
+    missed_once: missedOnce
   };
 
   await supabase.from('streaks').upsert(updated);

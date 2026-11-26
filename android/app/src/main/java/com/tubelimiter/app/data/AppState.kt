@@ -51,6 +51,7 @@ private val KEY_STREAK_XP = intPreferencesKey("streak_xp")
 private val KEY_STREAK_PERFECT_DAYS = intPreferencesKey("streak_perfect_days")
 private val KEY_STREAK_PERFECT_CURRENT = intPreferencesKey("streak_perfect_current")
 private val KEY_STREAK_PERFECT_BEST = intPreferencesKey("streak_perfect_best")
+private val KEY_STREAK_MISSED_ONCE = booleanPreferencesKey("streak_missed_once")
 private val KEY_ACHIEVEMENTS = stringPreferencesKey("achievements")
 
 private val KEY_ALARM_DATE = stringPreferencesKey("alarm_date")
@@ -163,6 +164,7 @@ internal val ACCOUNT_DATA_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_STREAK_PERFECT_DAYS,
     KEY_STREAK_PERFECT_CURRENT,
     KEY_STREAK_PERFECT_BEST,
+    KEY_STREAK_MISSED_ONCE,
     KEY_ACHIEVEMENTS,
 
     // daily_usage 동기화 마커 — "이 기기가 이미 보고한 몫"이라 계정이 바뀌면 무의미하다.
@@ -363,6 +365,7 @@ class AppState(private val context: Context) {
             perfectDays = this[KEY_STREAK_PERFECT_DAYS] ?: 0,
             currentPerfectStreak = this[KEY_STREAK_PERFECT_CURRENT] ?: 0,
             bestPerfectStreak = this[KEY_STREAK_PERFECT_BEST] ?: 0,
+            missedOnce = this[KEY_STREAK_MISSED_ONCE] ?: false,
         ),
         achievements = decodeStringSet(this[KEY_ACHIEVEMENTS]),
         alarm = this[KEY_ALARM_DATE]?.let { date ->
@@ -472,6 +475,7 @@ class AppState(private val context: Context) {
             prefs[KEY_STREAK_PERFECT_DAYS] = record.perfectDays
             prefs[KEY_STREAK_PERFECT_CURRENT] = record.currentPerfectStreak
             prefs[KEY_STREAK_PERFECT_BEST] = record.bestPerfectStreak
+            prefs[KEY_STREAK_MISSED_ONCE] = record.missedOnce
             prefs[KEY_LAST_ROLLOVER_DATE] = lastRolloverDate
             if (unlockedKeys.isNotEmpty()) {
                 val merged = decodeStringSet(prefs[KEY_ACHIEVEMENTS]) + unlockedKeys
@@ -492,6 +496,7 @@ class AppState(private val context: Context) {
         prefs[KEY_STREAK_PERFECT_DAYS] = record.perfectDays
         prefs[KEY_STREAK_PERFECT_CURRENT] = record.currentPerfectStreak
         prefs[KEY_STREAK_PERFECT_BEST] = record.bestPerfectStreak
+        prefs[KEY_STREAK_MISSED_ONCE] = record.missedOnce
         prefs[KEY_ACHIEVEMENTS] = encodeStringSet(achievements)
     }
 
@@ -502,6 +507,7 @@ class AppState(private val context: Context) {
     suspend fun resetCurrentStreak() = edit { prefs ->
         prefs[KEY_STREAK_CURRENT] = 0
         prefs[KEY_STREAK_PERFECT_CURRENT] = 0
+        prefs[KEY_STREAK_MISSED_ONCE] = false
     }
 
     suspend fun saveAlarmState(state: AlarmState) = edit { prefs ->

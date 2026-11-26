@@ -105,6 +105,7 @@
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
+    <string name="home_streak_missed_once">One miss forgiven · keep today and the streak goes on, miss again and it resets</string>
     <string name="home_raise_pending">Limit raise pending · applies in %1$s</string>
     <string name="home_raise_cancel">Cancel</string>
     <string name="raise_reason_title">Why raise the limit?</string>

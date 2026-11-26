@@ -11,7 +11,8 @@ import {
   getLevelProgress,
   isDaySuccess,
   isPerfectDay,
-  applyDayRollover
+  applyDayRollover,
+  nextStreakState
 } from '../src/lib/gamification.js';
 
 // Cross-checked against android/app/src/test/java/com/tubelimiter/app/gamification/GamificationTest.kt
@@ -178,7 +179,7 @@ test('applyDayRollover: staying inside the limit is a success and extends the st
   assert.equal(calls.achievementsUpsert.length, 0);
 });
 
-test('applyDayRollover: exceeding the limit resets the streak but keeps best and totals', async () => {
+test('applyDayRollover: a second miss in a row resets the streak but keeps best and totals', async () => {
   const existingStreak = {
     user_id: 'u1',
     current_streak: 9,
@@ -188,7 +189,9 @@ test('applyDayRollover: exceeding the limit resets the streak but keeps best and
     xp: 50,
     perfect_days: 30,
     current_perfect_streak: 9,
-    best_perfect_streak: 12
+    best_perfect_streak: 12,
+    // 어제가 이미 봐준 실패였다 — 오늘도 넘기면 0이다.
+    missed_once: true
   };
   const { supabase } = makeSupabaseStub({ existingStreak });
 
@@ -439,4 +442,15 @@ test('STREAK_MILESTONES matches the documented milestone days', () => {
 
 test('PERFECT_MILESTONES matches the documented perfect-run days', () => {
   assert.deepEqual(PERFECT_MILESTONES, [7, 30, 100]);
+});
+
+test('두 번 연속만 아니면 스트릭은 이어진다 (안드로이드 nextStreakState와 같은 규칙)', () => {
+  // 실패 하나는 봐준다 — 0이 되지 않고 그대로 멈춘다.
+  assert.deepEqual(nextStreakState(10, false, false), { streak: 10, missedOnce: true });
+  // 다음 날 지키면 이어서 늘고 표식은 지워진다.
+  assert.deepEqual(nextStreakState(10, true, true), { streak: 11, missedOnce: false });
+  // 연속 두 번 실패하면 0.
+  assert.deepEqual(nextStreakState(10, true, false), { streak: 0, missedOnce: false });
+  // 스트릭이 없으면 봐줄 것도 없다.
+  assert.deepEqual(nextStreakState(0, false, false), { streak: 0, missedOnce: false });
 });

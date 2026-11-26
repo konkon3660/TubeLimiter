@@ -112,6 +112,7 @@
     <string name="home_ring_label">차단까지</string>
     <string name="home_stat_used_today">오늘 사용</string>
     <string name="home_stat_used_week">이번 주 사용</string>
+    <string name="home_streak_missed_once">어제 한 번 놓쳤어요 · 오늘 지키면 스트릭이 이어지고, 또 넘기면 0이 돼요</string>
     <string name="home_raise_pending">한도 올리기 대기 중 · %1$s 후 적용</string>
     <string name="home_raise_cancel">취소</string>
     <string name="raise_reason_title">한도를 왜 올리나요?</string>

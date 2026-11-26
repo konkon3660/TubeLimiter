@@ -64,6 +64,7 @@ data class RemoteStreak(
     @SerialName("perfect_days") val perfectDays: Int = 0,
     @SerialName("current_perfect_streak") val currentPerfectStreak: Int = 0,
     @SerialName("best_perfect_streak") val bestPerfectStreak: Int = 0,
+    @SerialName("missed_once") val missedOnce: Boolean = false,
 )
 
 @Serializable
@@ -163,6 +164,7 @@ val STREAK_COLUMNS = listOf(
     "perfect_days",
     "current_perfect_streak",
     "best_perfect_streak",
+    "missed_once",
 )
 
 // --- settings ---
@@ -474,6 +476,7 @@ fun RemoteStreak.toStreakRecord() = StreakRecord(
     perfectDays = perfectDays,
     currentPerfectStreak = currentPerfectStreak,
     bestPerfectStreak = bestPerfectStreak,
+    missedOnce = missedOnce,
 )
 
 fun StreakRecord.toRemoteJson(userId: String): JsonObject = buildJsonObject {
@@ -486,6 +489,7 @@ fun StreakRecord.toRemoteJson(userId: String): JsonObject = buildJsonObject {
     put("perfect_days", perfectDays)
     put("current_perfect_streak", currentPerfectStreak)
     put("best_perfect_streak", bestPerfectStreak)
+    put("missed_once", missedOnce)
 }
 
 /**
@@ -504,6 +508,12 @@ fun mergeStreaks(local: StreakRecord, remote: StreakRecord): StreakRecord = when
         perfectDays = maxOf(local.perfectDays, remote.perfectDays),
         currentPerfectStreak = maxOf(local.currentPerfectStreak, remote.currentPerfectStreak),
         bestPerfectStreak = maxOf(local.bestPerfectStreak, remote.bestPerfectStreak),
+        // 더 나중 날까지 정산한 쪽이 직전 날의 실패 여부를 안다.
+        missedOnce = if (laterDate(local.lastResultDate, remote.lastResultDate) == local.lastResultDate) {
+            local.missedOnce
+        } else {
+            remote.missedOnce
+        },
     )
 }
 
