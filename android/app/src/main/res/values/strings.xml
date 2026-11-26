@@ -112,6 +112,14 @@
     <string name="home_ring_label">차단까지</string>
     <string name="home_stat_used_today">오늘 사용</string>
     <string name="home_stat_used_week">이번 주 사용</string>
+    <string name="home_raise_pending">한도 올리기 대기 중 · %1$s 후 적용</string>
+    <string name="home_raise_cancel">취소</string>
+    <string name="raise_reason_title">한도를 왜 올리나요?</string>
+    <string name="raise_reason_hint">이유를 한 줄 적으면 10분 뒤에 올라가요. 그사이 마음이 바뀌면 홈에서 취소할 수 있어요.</string>
+    <string name="raise_reason_label">이유</string>
+    <string name="raise_reason_confirm">10분 뒤 올리기</string>
+    <string name="raise_reason_cancel">그만두기</string>
+    <string name="raise_queued_toast">10분 뒤에 한도가 올라가요. 홈에서 취소할 수 있어요.</string>
     <string name="home_limit_boosted">오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요</string>
     <string name="home_session_open">연속 시청 %1$s / %2$s · %3$s에 리셋</string>
     <string name="home_session_idle">연속 시청 제한 %2$s마다 %1$s</string>
@@ -196,7 +204,7 @@
     <string name="settings_limit_mode_by_day">요일별</string>
     <string name="settings_limit_mode_weekly">주간</string>
     <string name="settings_weekly_limit">주간 한도</string>
-    <string name="settings_limit_boost_hint">올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 그대로 유지돼요.</string>
+    <string name="settings_limit_boost_hint">올리려면 이유를 적고 10분을 기다려야 해요. 올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 바로, 계속 유지돼요.</string>
     <string name="settings_session">연속 시청 제한</string>
     <string name="settings_session_intro">보기 시작한 순간부터 정한 시간 동안 볼 수 있는 양이에요. 다 쓰면 그 시간이 끝날 때까지 막혀요. 일일·주간 한도와 따로 걸리고, 이 기기에서 본 시간만 셉니다.</string>
     <string name="settings_session_limit">한 번에 볼 수 있는 시간</string>

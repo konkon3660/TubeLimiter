@@ -1,0 +1,88 @@
+package com.tubelimiter.app.limit
+
+import com.tubelimiter.app.data.Settings
+
+/**
+ * 한도를 올리는 건 **10분 뒤에** 적용된다. 이유를 한 줄 적어야 요청할 수 있고, 기다리는 동안 언제든
+ * 취소할 수 있다. 내리는 건 지금처럼 바로 적용된다.
+ *
+ * 충동은 보통 몇 분이면 꺼지는데, 예전에는 누르는 순간 한도가 풀렸다. 적용된 올리기는 그날만
+ * 유지된다([planLimitBoost]). 이유는 [Settings.limitRaiseLog]에 쌓여 주간 리포트에 나온다.
+ * 확장 `lib/limitRaise.js`와 같은 규칙.
+ */
+
+const val LIMIT_RAISE_DELAY_MILLIS = 10 * 60 * 1000L
+const val LIMIT_RAISE_LOG_CAPACITY = 30
+
+/** 기다리는 중인 올리기. [limit]은 적용될 한도 전체다. */
+data class LimitRaiseRequest(val limit: LimitConfig, val reason: String, val requestedAtMillis: Long) {
+    val readyAtMillis: Long get() = requestedAtMillis + LIMIT_RAISE_DELAY_MILLIS
+}
+
+/** 적용된 올리기 하나. [atMillis]는 요청 시각이라 두 기기가 같은 요청을 적용해도 한 줄로 남는다. */
+data class LimitRaiseLogEntry(val atMillis: Long, val reason: String)
+
+/** 저장 관문의 결론. */
+sealed interface SettingsEditPlan {
+    /** 올리기인데 이유가 없다 — 화면이 이유를 물어보고 다시 부른다. */
+    data object NeedsRaiseReason : SettingsEditPlan
+
+    data class Rejected(val violations: List<HardcoreViolation>) : SettingsEditPlan
+
+    /** [next]를 저장한다. [raiseQueued]면 한도는 그대로고 올리기 요청만 남았다. */
+    data class Save(val next: Settings, val raiseQueued: Boolean) : SettingsEditPlan
+}
+
+/**
+ * 설정 편집 하나를 판정한다 — [com.tubelimiter.app.sync.SyncRepository.saveSettings]가 그대로 따른다.
+ *
+ * 순서가 계약이다: (1) 지난 상향·끝난 대기를 먼저 정리하고, (2) 그 위에 편집을 얹은 뒤, (3) 하드코어를
+ * **요청한 값 그대로** 판정한다 — 막힐 올리기에 이유를 적게 하거나 10분 기다리게 하지 않는다. (4)
+ * 올리기면 이유를 요구하고, (5) 한도는 그대로 두고 요청만 남기고, (6) 오늘만 표식을 붙인다.
+ */
+fun planSettingsEdit(
+    stored: Settings,
+    transform: (Settings) -> Settings,
+    todayKey: String,
+    nowMillis: Long,
+    raiseReason: String?,
+): SettingsEditPlan {
+    val current = settleSettings(stored, todayKey, nowMillis)
+    val edited = transform(current)
+    val check = isHardcoreChangeAllowed(current, edited)
+    if (!check.allowed) return SettingsEditPlan.Rejected(check.violations)
+
+    val raising = raisesLimit(current.limit, edited.limit)
+    if (raising && raiseReason.isNullOrBlank()) return SettingsEditPlan.NeedsRaiseReason
+
+    val queued = if (raising) {
+        edited.copy(
+            limit = current.limit,
+            limitRaiseRequest = LimitRaiseRequest(edited.limit, raiseReason.orEmpty().trim(), nowMillis),
+        )
+    } else {
+        edited
+    }
+    return SettingsEditPlan.Save(planLimitBoost(current, queued, todayKey), raiseQueued = raising)
+}
+
+/**
+ * 시간이 지나서 바뀌어야 하는 것들을 정리한 설정: 어제 올린 한도는 되돌리고, 10분이 지난 올리기는
+ * 적용한다(그날만). 대기 중에 하드코어를 켰으면 올리기는 버린다. 바뀔 게 없으면 [stored] 그대로다.
+ * 감시 서비스가 매 틱 이걸로 판정하고, 달라졌으면 저장한다.
+ */
+fun settleSettings(stored: Settings, todayKey: String, nowMillis: Long): Settings {
+    val current = stored.withExpiredBoostReverted(todayKey)
+    val request = current.limitRaiseRequest ?: return current
+    if (nowMillis < request.readyAtMillis) return current
+
+    val entry = LimitRaiseLogEntry(request.requestedAtMillis, request.reason)
+    val raised = current.copy(
+        limit = request.limit,
+        limitRaiseRequest = null,
+        limitRaiseLog = (current.limitRaiseLog.filter { it.atMillis != entry.atMillis } + entry)
+            .takeLast(LIMIT_RAISE_LOG_CAPACITY),
+    )
+    if (!isHardcoreChangeAllowed(current, raised).allowed) return current.copy(limitRaiseRequest = null)
+    return planLimitBoost(current, raised, todayKey)
+}

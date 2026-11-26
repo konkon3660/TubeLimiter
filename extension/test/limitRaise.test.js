@@ -1,0 +1,79 @@
+// 안드로이드 LimitRaiseTest.kt와 같은 상황을 덮는다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { LIMIT_RAISE_DELAY_MS, settleSettings } from '../src/lib/limitRaise.js';
+import { ACCESS_STATE, planSettingsSave } from '../src/lib/offlineSettings.js';
+
+const MIN = 60 * 1000;
+const TODAY = '2026-11-27';
+const NOW = 1_000_000_000;
+const BASE = Object.freeze({
+  daily_limit_ms: 30 * MIN,
+  daily_limit_by_day: {},
+  daily_limit_reset_frequency: 'daily',
+  weekly_limit_ms: 210 * MIN,
+  hardcore_mode: false,
+  limit_raise_log: []
+});
+
+const save = (current, patch, raiseReason = null, nowMs = NOW) =>
+  planSettingsSave({
+    accessState: ACCESS_STATE.online,
+    current,
+    patch,
+    today: TODAY,
+    nowMs,
+    raiseReason
+  });
+
+test('올리기는 이유가 있어야 하고, 한도는 그대로 둔 채 요청만 남는다', () => {
+  assert.equal(save(BASE, { daily_limit_ms: 500 * MIN }).action, 'needsReason');
+  assert.equal(save(BASE, { daily_limit_ms: 500 * MIN }, '  ').action, 'needsReason');
+
+  const plan = save(BASE, { daily_limit_ms: 500 * MIN }, '친구랑 같이 봄');
+  assert.equal(plan.raiseQueued, true);
+  assert.equal(plan.settings.daily_limit_ms, 30 * MIN);
+  assert.equal(plan.patch.daily_limit_ms, 30 * MIN);
+  assert.equal(plan.patch.limit_raise_request.limit.daily_limit_ms, 500 * MIN);
+  assert.equal(plan.patch.limit_raise_request.requested_at, NOW);
+});
+
+test('내리기는 바로 되고, 하드코어는 이유를 묻기 전에 막는다', () => {
+  const lowered = save(BASE, { daily_limit_ms: 20 * MIN });
+  assert.equal(lowered.action, 'server');
+  assert.equal(lowered.settings.daily_limit_ms, 20 * MIN);
+  assert.equal(
+    save({ ...BASE, hardcore_mode: true }, { daily_limit_ms: 500 * MIN }).action,
+    'blocked'
+  );
+});
+
+test('10분이 지나면 오늘만 적용되고 이유가 한 줄 남는다', () => {
+  const queued = save(BASE, { daily_limit_ms: 500 * MIN }, '피곤함').settings;
+  assert.equal(settleSettings(queued, TODAY, NOW + LIMIT_RAISE_DELAY_MS - 1), queued);
+
+  const applied = settleSettings(queued, TODAY, NOW + LIMIT_RAISE_DELAY_MS);
+  assert.equal(applied.daily_limit_ms, 500 * MIN);
+  assert.equal(applied.limit_raise_request, null);
+  assert.equal(applied.limit_boost_date, TODAY);
+  assert.deepEqual(applied.limit_raise_log, [{ at: NOW, reason: '피곤함' }]);
+  // 다른 기기가 같은 요청을 또 적용해도 한 줄이다.
+  const again = settleSettings(
+    { ...queued, limit_raise_log: applied.limit_raise_log },
+    TODAY,
+    NOW + LIMIT_RAISE_DELAY_MS
+  );
+  assert.equal(again.limit_raise_log.length, 1);
+});
+
+test('기다리는 사이 하드코어를 켜면 올리기는 버린다', () => {
+  const queued = save(BASE, { daily_limit_ms: 500 * MIN }, '이유').settings;
+  const settled = settleSettings(
+    { ...queued, hardcore_mode: true },
+    TODAY,
+    NOW + LIMIT_RAISE_DELAY_MS
+  );
+  assert.equal(settled.daily_limit_ms, 30 * MIN);
+  assert.equal(settled.limit_raise_request, null);
+});

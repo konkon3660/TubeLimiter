@@ -6,6 +6,8 @@ import com.tubelimiter.app.limit.DEFAULT_LIMIT_MINUTES
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.LimitConfig
 import com.tubelimiter.app.limit.LimitFrequency
+import com.tubelimiter.app.limit.LimitRaiseLogEntry
+import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,6 +43,8 @@ data class RemoteSettings(
     @SerialName("limit_boost_date") val limitBoostDate: String? = null,
     @SerialName("limit_base") val limitBase: JsonObject? = null,
     @SerialName("session_window_minutes") val sessionWindowMinutes: Int? = null,
+    @SerialName("limit_raise_request") val limitRaiseRequest: JsonObject? = null,
+    @SerialName("limit_raise_log") val limitRaiseLog: JsonArray? = null,
     @SerialName("session_limit_minutes") val sessionLimitMinutes: Int? = null,
     @SerialName("emergency_config") val emergencyConfig: JsonObject? = null,
     @SerialName("alarm_interval_minutes") val alarmIntervalMinutes: Int? = null,
@@ -120,6 +124,8 @@ object SettingsColumn {
     const val LIMIT_BOOST_DATE = "limit_boost_date"
     const val LIMIT_BASE = "limit_base"
     const val SESSION_WINDOW_MINUTES = "session_window_minutes"
+    const val LIMIT_RAISE_REQUEST = "limit_raise_request"
+    const val LIMIT_RAISE_LOG = "limit_raise_log"
     const val SESSION_LIMIT_MINUTES = "session_limit_minutes"
     const val EMERGENCY_CONFIG = "emergency_config"
     const val ALARM_INTERVAL_MINUTES = "alarm_interval_minutes"
@@ -138,6 +144,8 @@ val SETTINGS_COLUMNS = listOf(
     SettingsColumn.LIMIT_BASE,
     SettingsColumn.SESSION_WINDOW_MINUTES,
     SettingsColumn.SESSION_LIMIT_MINUTES,
+    SettingsColumn.LIMIT_RAISE_REQUEST,
+    SettingsColumn.LIMIT_RAISE_LOG,
     SettingsColumn.EMERGENCY_CONFIG,
     SettingsColumn.ALARM_INTERVAL_MINUTES,
     SettingsColumn.ALARM_MILESTONES_ENABLED,
@@ -172,6 +180,9 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
     limitBoostDate = limitBoostDate,
     limitBase = limitBoostDate?.let { limitBase?.let { decodeLimitColumns(it, local.limit) } },
     sessionWindowMinutes = sessionWindowMinutes ?: local.sessionWindowMinutes,
+    // 요청도 null이 "대기 없음"이라는 진짜 값이다(상향 표식과 같은 이유).
+    limitRaiseRequest = limitRaiseRequest?.let { decodeRaiseRequest(it, local.limit) },
+    limitRaiseLog = limitRaiseLog?.let(::decodeRaiseLog) ?: local.limitRaiseLog,
     sessionLimitMinutes = sessionLimitMinutes ?: local.sessionLimitMinutes,
     monitoringEnabled = local.monitoringEnabled,
     emergencyAllowance = emergencyConfig?.get("dailyUses")?.jsonPrimitive?.intOrNull
@@ -211,6 +222,20 @@ fun Settings.toRemoteJson(userId: String, columns: Set<String>? = null): JsonObj
         putNullable(SettingsColumn.LIMIT_BOOST_DATE, limitBoostDate?.takeIf { limitBase != null })
         put(SettingsColumn.LIMIT_BASE, limitBase?.takeIf { limitBoostDate != null }?.let(::encodeLimitColumns) ?: JsonNull)
         put(SettingsColumn.SESSION_WINDOW_MINUTES, sessionWindowMinutes)
+        put(SettingsColumn.LIMIT_RAISE_REQUEST, limitRaiseRequest?.let(::encodeRaiseRequest) ?: JsonNull)
+        put(
+            SettingsColumn.LIMIT_RAISE_LOG,
+            buildJsonArray {
+                limitRaiseLog.forEach { entry ->
+                    add(
+                        buildJsonObject {
+                            put("at", entry.atMillis)
+                            put("reason", entry.reason)
+                        },
+                    )
+                }
+            },
+        )
         put(SettingsColumn.SESSION_LIMIT_MINUTES, sessionLimitMinutes)
         put(
             SettingsColumn.EMERGENCY_CONFIG,
@@ -250,6 +275,8 @@ fun changedSettingsColumns(previous: Settings, next: Settings): Set<String> = bu
         add(SettingsColumn.LIMIT_BASE)
     }
     if (previous.sessionWindowMinutes != next.sessionWindowMinutes) add(SettingsColumn.SESSION_WINDOW_MINUTES)
+    if (previous.limitRaiseRequest != next.limitRaiseRequest) add(SettingsColumn.LIMIT_RAISE_REQUEST)
+    if (previous.limitRaiseLog != next.limitRaiseLog) add(SettingsColumn.LIMIT_RAISE_LOG)
     if (previous.sessionLimitMinutes != next.sessionLimitMinutes) add(SettingsColumn.SESSION_LIMIT_MINUTES)
     // 두 값이 한 jsonb 컬럼에 같이 들어가므로 하나만 바뀌어도 컬럼 전체가 달라진 것이다.
     if (previous.emergencyAllowance != next.emergencyAllowance ||
@@ -289,6 +316,12 @@ fun Settings.withColumnsFrom(source: Settings, columns: Set<String>): Settings {
     }
     if (SettingsColumn.LIMIT_BOOST_DATE in columns || SettingsColumn.LIMIT_BASE in columns) {
         result = result.copy(limitBoostDate = source.limitBoostDate, limitBase = source.limitBase)
+    }
+    if (SettingsColumn.LIMIT_RAISE_REQUEST in columns) {
+        result = result.copy(limitRaiseRequest = source.limitRaiseRequest)
+    }
+    if (SettingsColumn.LIMIT_RAISE_LOG in columns) {
+        result = result.copy(limitRaiseLog = source.limitRaiseLog)
     }
     if (SettingsColumn.SESSION_WINDOW_MINUTES in columns) {
         result = result.copy(sessionWindowMinutes = source.sessionWindowMinutes)
@@ -343,6 +376,29 @@ private fun encodeLimitColumns(config: LimitConfig): JsonObject = buildJsonObjec
     )
     put(SettingsColumn.DAILY_LIMIT_RESET_FREQUENCY, encodeFrequency(config.frequency))
     put(SettingsColumn.WEEKLY_LIMIT_MS, config.weeklyLimitMinutes * 60_000L)
+}
+
+/** `limit_raise_request` = `{limit: {한도 네 컬럼}, reason, requested_at(ms)}`. 확장과 같은 모양. */
+private fun encodeRaiseRequest(request: LimitRaiseRequest): JsonObject = buildJsonObject {
+    put("limit", encodeLimitColumns(request.limit))
+    put("reason", request.reason)
+    put("requested_at", request.requestedAtMillis)
+}
+
+private fun decodeRaiseRequest(raw: JsonObject, fallback: LimitConfig): LimitRaiseRequest? {
+    val limit = raw["limit"] as? JsonObject ?: return null
+    val requestedAt = raw["requested_at"]?.jsonPrimitive?.longOrNull ?: return null
+    return LimitRaiseRequest(
+        limit = decodeLimitColumns(limit, fallback),
+        reason = raw["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        requestedAtMillis = requestedAt,
+    )
+}
+
+private fun decodeRaiseLog(raw: JsonArray): List<LimitRaiseLogEntry> = raw.mapNotNull { element ->
+    val obj = element as? JsonObject ?: return@mapNotNull null
+    val at = obj["at"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+    LimitRaiseLogEntry(at, obj["reason"]?.jsonPrimitive?.contentOrNull.orEmpty())
 }
 
 private fun decodeLimitColumns(raw: JsonObject, fallback: LimitConfig): LimitConfig = LimitConfig(

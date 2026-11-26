@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +98,9 @@ fun HomeScreen(
     weekly: Boolean = false,
     /** 한도 카드 아래 덧붙일 줄(오늘만 올린 한도, 연속 시청 창). */
     limitNotes: List<String> = emptyList(),
+    /** 기다리는 중인 한도 올리기가 적용되는 시각. 없으면 null. */
+    raiseReadyAtMillis: Long? = null,
+    onCancelRaise: () -> Unit = {},
     blockReason: BlockReason?,
     focusEndMillis: Long?,
     focusDelayEndMillis: Long?,
@@ -143,6 +147,8 @@ fun HomeScreen(
             limitMillis = limitMillis,
             weekly = weekly,
             limitNotes = limitNotes,
+            raiseReadyAtMillis = raiseReadyAtMillis,
+            onCancelRaise = onCancelRaise,
             emergencyRemaining = emergencyRemaining,
             monitoringEnabled = monitoringEnabled,
             blockReason = blockReason,
@@ -277,6 +283,8 @@ private fun UsageHeroCard(
     limitMillis: Long,
     weekly: Boolean,
     limitNotes: List<String>,
+    raiseReadyAtMillis: Long?,
+    onCancelRaise: () -> Unit,
     emergencyRemaining: Int,
     monitoringEnabled: Boolean,
     blockReason: BlockReason?,
@@ -331,6 +339,18 @@ private fun UsageHeroCard(
             equalHeight = true,
         )
         limitNotes.forEach { HelperText(it) }
+        if (raiseReadyAtMillis != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HelperText(
+                    stringResource(
+                        R.string.home_raise_pending,
+                        formatCountdown((raiseReadyAtMillis - nowMillis).coerceAtLeast(0L)),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onCancelRaise) { Text(stringResource(R.string.home_raise_cancel)) }
+            }
+        }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

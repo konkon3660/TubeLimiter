@@ -898,7 +898,7 @@
     "message": "예약 차단 삭제·축소"
   },
   "options_limit_boost_hint": {
-    "message": "올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 그대로 유지돼요."
+    "message": "올리려면 이유를 적고 10분을 기다려야 해요. 올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 바로, 계속 유지돼요."
   },
   "options_section_session": { "message": "🔁 연속 시청 제한" },
   "options_session_limit_label": { "message": "한 번에 볼 수 있는 시간(분, 0=끔)" },
@@ -919,5 +919,14 @@
   "popup_limit_boosted": { "message": "오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요" },
   "block_reason_session_limit": {
     "message": "연속 시청 한도를 다 써서 유튜브 시청이 잠시 제한되었습니다. 시간 창이 끝나면 다시 볼 수 있어요."
-  }
+  },
+  "options_raise_reason_prompt": {
+    "message": "한도를 왜 올리나요? 이유를 한 줄 적으면 10분 뒤에 올라가요."
+  },
+  "options_raise_queued": { "message": "10분 뒤에 한도가 올라가요. 팝업에서 취소할 수 있어요." },
+  "popup_raise_pending": {
+    "message": "한도 올리기 대기 중 · $1 후 적용",
+    "description": "$1: m:ss countdown."
+  },
+  "popup_raise_cancel": { "message": "취소" }
 }

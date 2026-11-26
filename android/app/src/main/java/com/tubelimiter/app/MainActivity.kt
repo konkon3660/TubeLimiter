@@ -17,16 +17,21 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -200,11 +205,20 @@ fun AppRoot() {
     // 화면에서 입력을 비활성화하지 않는 이유는 잠금의 정의가 "약화시키는 저장을 거부한다"이지
     // "입력을 막는다"가 아니기 때문이다(documents/BACKEND.md "하드코어 잠금 범위") — 하드코어
     // 중에도 한도를 줄이거나 예약 차단을 늘리는 편집은 그대로 된다.
-    fun editSettings(transform: (Settings) -> Settings) {
+    //
+    // 한도를 올리는 편집은 이유를 받아야 저장된다(10분 뒤 적용 — limit/LimitRaise.kt). 관문이
+    // NeedsRaiseReason을 돌려주면 그 편집을 쥐고 있다가 이유 대화상자에서 다시 보낸다.
+    var pendingRaise by remember { mutableStateOf<((Settings) -> Settings)?>(null) }
+    fun editSettings(raiseReason: String? = null, transform: (Settings) -> Settings) {
         scope.launch {
-            hardcoreRejection = when (val result = sync.saveSettings(transform)) {
-                is SettingsSaveResult.Rejected -> result.violations
-                SettingsSaveResult.Applied -> emptyList()
+            when (val result = sync.saveSettings(transform, raiseReason)) {
+                is SettingsSaveResult.Rejected -> hardcoreRejection = result.violations
+                SettingsSaveResult.Applied -> hardcoreRejection = emptyList()
+                SettingsSaveResult.NeedsRaiseReason -> pendingRaise = transform
+                is SettingsSaveResult.RaiseQueued -> {
+                    hardcoreRejection = emptyList()
+                    Toast.makeText(context, R.string.raise_queued_toast, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -410,6 +424,16 @@ fun AppRoot() {
         topBarState.contentOffset = 0f
     }
 
+    pendingRaise?.let { transform ->
+        RaiseReasonDialog(
+            onConfirm = { reason ->
+                pendingRaise = null
+                editSettings(reason, transform)
+            },
+            onDismiss = { pendingRaise = null },
+        )
+    }
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -480,6 +504,8 @@ fun AppRoot() {
                     },
                     limitMillis = progress.limitMillis,
                     limitNotes = limitNotes,
+                    raiseReadyAtMillis = settings.limitRaiseRequest?.readyAtMillis,
+                    onCancelRaise = { editSettings { it.copy(limitRaiseRequest = null) } },
                     blockReason = blockReason,
                     focusEndMillis = state.focusEndMillis,
                     focusDelayEndMillis = state.focusDelayEndMillis,
@@ -706,4 +732,34 @@ fun AppRoot() {
             }
         }
     }
+}
+
+/** 한도를 올리기 전에 이유를 한 줄 받는다. 비워 두면 올릴 수 없다. */
+@Composable
+private fun RaiseReasonDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.raise_reason_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.raise_reason_hint))
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it.take(120) },
+                    label = { Text(stringResource(R.string.raise_reason_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(reason) }, enabled = reason.isNotBlank()) {
+                Text(stringResource(R.string.raise_reason_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.raise_reason_cancel)) }
+        },
+    )
 }

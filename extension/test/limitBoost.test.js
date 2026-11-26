@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { planLimitBoost, revertExpiredBoost } from '../src/lib/limitBoost.js';
 import { raisesLimit } from '../src/lib/hardcoreLock.js';
 import { ACCESS_STATE, planSettingsSave } from '../src/lib/offlineSettings.js';
+import { LIMIT_RAISE_DELAY_MS, settleSettings } from '../src/lib/limitRaise.js';
 
 const MIN = 60 * 1000;
 const TODAY = '2026-11-19';
@@ -64,15 +65,19 @@ test('다음 날엔 원래 한도로 돌아가고, 다른 설정을 저장해도
   assert.equal(plan.settings.daily_limit_ms, 30 * MIN);
 });
 
-test('올리는 저장은 패치에 원래 한도와 날짜가 실린다', () => {
+test('올리기가 10분 뒤 적용되면 원래 한도와 날짜가 같이 남는다', () => {
   const plan = planSettingsSave({
     accessState: ACCESS_STATE.online,
     current: BASE,
     patch: { daily_limit_ms: 500 * MIN },
-    today: TODAY
+    today: TODAY,
+    nowMs: 0,
+    raiseReason: '이유'
   });
-  assert.equal(plan.patch.limit_boost_date, TODAY);
-  assert.equal(plan.patch.limit_base.daily_limit_ms, 30 * MIN);
+  const applied = settleSettings(plan.settings, TODAY, LIMIT_RAISE_DELAY_MS);
+  assert.equal(applied.daily_limit_ms, 500 * MIN);
+  assert.equal(applied.limit_boost_date, TODAY);
+  assert.equal(applied.limit_base.daily_limit_ms, 30 * MIN);
 });
 
 test('방식만 바꾸고 주 총량이 같으면 영구 변경이다', () => {

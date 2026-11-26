@@ -10,9 +10,10 @@ import com.tubelimiter.app.diagnostics.DiagnosticKind
 import com.tubelimiter.app.diagnostics.summarizeFailure
 import com.tubelimiter.app.gamification.StreakRecord
 import com.tubelimiter.app.limit.HardcoreViolation
+import com.tubelimiter.app.limit.SettingsEditPlan
 import com.tubelimiter.app.limit.isHardcoreChangeAllowed
-import com.tubelimiter.app.limit.planLimitBoost
-import com.tubelimiter.app.limit.withExpiredBoostReverted
+import com.tubelimiter.app.limit.planSettingsEdit
+import com.tubelimiter.app.limit.settleSettings
 import com.tubelimiter.app.usage.effectiveDate
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.first
@@ -30,6 +31,12 @@ sealed interface SettingsSaveResult {
 
     /** 하드코어 잠금이 막았다. 로컬에도 서버에도 아무것도 쓰지 않았다. */
     data class Rejected(val violations: List<HardcoreViolation>) : SettingsSaveResult
+
+    /** 한도를 올리는 편집이라 이유가 필요하다. 아무것도 쓰지 않았다 — 이유를 받아 다시 부른다. */
+    data object NeedsRaiseReason : SettingsSaveResult
+
+    /** 올리기 요청을 남겼다. 한도는 [readyAtMillis]에 바뀐다(그 사이 취소할 수 있다). */
+    data class RaiseQueued(val readyAtMillis: Long) : SettingsSaveResult
 }
 
 /**
@@ -69,23 +76,39 @@ class SyncRepository(
      * 2. 통과하면 **로컬에 먼저 쓴다.** DataStore가 1차 저장소라 차단 판정이 즉시 새 값을 본다.
      * 3. 그 다음 서버로 올린다. 실패가 "서버에 못 닿음"이면 바뀐 컬럼을 대기분에 쌓는다.
      */
-    suspend fun saveSettings(transform: (Settings) -> Settings): SettingsSaveResult {
+    suspend fun saveSettings(transform: (Settings) -> Settings, raiseReason: String? = null): SettingsSaveResult {
         val stored = settingsStore.settings.first()
-        // 어제 올린 한도는 편집 전에 먼저 되돌린다. 화면도 되돌린 값 위에서 편집하므로, 다른 설정만
-        // 바꿔도 어제의 상향이 "오늘 올렸다"로 다시 잡히는 일이 없다(planLimitBoost 주석).
-        val today = effectiveDate(System.currentTimeMillis()).toString()
-        val current = stored.withExpiredBoostReverted(today)
-        val next = planLimitBoost(current, transform(current), today)
+        val now = System.currentTimeMillis()
+        // 판정은 순수 함수가 한다 — 지난 상향 되돌리기, 올리기는 10분 대기로, 하드코어, 오늘만 표식까지
+        // 순서가 계약이라 한 곳에 있다(limit/LimitRaise.kt planSettingsEdit).
+        val plan = planSettingsEdit(stored, transform, effectiveDate(now).toString(), now, raiseReason)
+        val next = when (plan) {
+            SettingsEditPlan.NeedsRaiseReason -> return SettingsSaveResult.NeedsRaiseReason
+            is SettingsEditPlan.Rejected -> return SettingsSaveResult.Rejected(plan.violations)
+            is SettingsEditPlan.Save -> plan.next
+        }
+        if (next != stored) {
+            settingsStore.replaceAll(next)
+            pushSettings(changedSettingsColumns(stored, next))
+        }
+        val request = next.limitRaiseRequest
+        return if (plan.raiseQueued && request != null) {
+            SettingsSaveResult.RaiseQueued(request.readyAtMillis)
+        } else {
+            SettingsSaveResult.Applied
+        }
+    }
 
-        // 하드코어 판정도 되돌린 값 기준이다. 저장된 값(어제 올린 한도)과 비교하면 새벽 4시 직후
-        // 되돌리기 전 틈에 "어제보다는 낮은" 상향이 통과한다.
-        val check = isHardcoreChangeAllowed(current, next)
-        if (!check.allowed) return SettingsSaveResult.Rejected(check.violations)
-        if (next == stored) return SettingsSaveResult.Applied
-
+    /**
+     * 시간이 지나 바뀌어야 하는 설정(어제 올린 한도 되돌리기, 10분이 지난 올리기 적용)을 저장한다.
+     * 감시 서비스가 [settleSettings]로 달라진 걸 알아챘을 때 부른다.
+     */
+    suspend fun settleDueSettings(nowMillis: Long = System.currentTimeMillis()) {
+        val stored = settingsStore.settings.first()
+        val next = settleSettings(stored, effectiveDate(nowMillis).toString(), nowMillis)
+        if (next == stored) return
         settingsStore.replaceAll(next)
         pushSettings(changedSettingsColumns(stored, next))
-        return SettingsSaveResult.Applied
     }
 
     suspend fun pullSettings(): Boolean {

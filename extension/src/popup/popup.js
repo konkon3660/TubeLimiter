@@ -14,6 +14,11 @@ import { readDiagnostics } from '../lib/diagnosticsStore.js';
 import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
 import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES, sessionWindowEnd } from '../lib/sessionWindow.js';
+import { raiseReadyAt } from '../lib/limitRaise.js';
+
+document.getElementById('cancelRaiseButton').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ action: 'cancelLimitRaise' }).catch(() => {});
+});
 
 // HTML의 고정 문구부터 채우고 시작한다. 아래 렌더가 같은 엘리먼트를 다시 덮어쓰는 곳도 있지만,
 // 그 전에 한 번 채워둬야 네트워크를 기다리는 동안 라벨이 비어 보이지 않는다.
@@ -265,6 +270,14 @@ async function renderLocal() {
     weekly ? 'popup_stat_week_usage' : 'popup_stat_today_usage'
   );
   document.getElementById('usageTime').textContent = formatMinutes(shownUsage);
+  // 기다리는 중인 한도 올리기(lib/limitRaise.js). 취소는 서비스워커가 한다.
+  const raiseRequest = settingsCache?.limit_raise_request;
+  document.getElementById('raisePending').style.display = raiseRequest ? '' : 'none';
+  if (raiseRequest) {
+    document.getElementById('raisePendingText').textContent = t('popup_raise_pending', [
+      formatCountdown(Math.max(0, raiseReadyAt(raiseRequest) - Date.now()))
+    ]);
+  }
   document.getElementById('boostNote').style.display =
     settingsCache?.limit_boost_date === today ? '' : 'none';
   // 연속 시청 창(이 브라우저 몫). 꺼져 있으면 줄 자체를 숨긴다.

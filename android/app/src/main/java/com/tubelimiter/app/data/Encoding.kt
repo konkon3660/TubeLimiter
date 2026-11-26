@@ -2,6 +2,8 @@ package com.tubelimiter.app.data
 
 import com.tubelimiter.app.limit.LimitConfig
 import com.tubelimiter.app.limit.LimitFrequency
+import com.tubelimiter.app.limit.LimitRaiseLogEntry
+import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
 
 /**
@@ -67,6 +69,31 @@ fun decodeLimitConfig(raw: String?): LimitConfig? {
         weeklyLimitMinutes = parts[2].toIntOrNull() ?: return null,
         frequency = LimitFrequency.entries.firstOrNull { it.name == parts[3] } ?: return null,
     )
+}
+
+/** 올리기 요청. 이유는 사용자가 쓴 글이라 [ScheduleWindow]처럼 제어 문자로 가른다. */
+fun encodeLimitRaiseRequest(request: LimitRaiseRequest): String =
+    listOf(encodeLimitConfig(request.limit), request.requestedAtMillis.toString(), request.reason)
+        .joinToString(SCHEDULE_FIELD_SEPARATOR)
+
+fun decodeLimitRaiseRequest(raw: String?): LimitRaiseRequest? {
+    val parts = raw?.split(SCHEDULE_FIELD_SEPARATOR)?.takeIf { it.size == 3 } ?: return null
+    return LimitRaiseRequest(
+        limit = decodeLimitConfig(parts[0]) ?: return null,
+        reason = parts[2],
+        requestedAtMillis = parts[1].toLongOrNull() ?: return null,
+    )
+}
+
+fun encodeLimitRaiseLog(entries: List<LimitRaiseLogEntry>): String =
+    entries.joinToString(SCHEDULE_WINDOW_SEPARATOR) { "${it.atMillis}$SCHEDULE_FIELD_SEPARATOR${it.reason}" }
+
+fun decodeLimitRaiseLog(raw: String?): List<LimitRaiseLogEntry> {
+    if (raw.isNullOrEmpty()) return emptyList()
+    return raw.split(SCHEDULE_WINDOW_SEPARATOR).mapNotNull { entry ->
+        val at = entry.substringBefore(SCHEDULE_FIELD_SEPARATOR).toLongOrNull() ?: return@mapNotNull null
+        LimitRaiseLogEntry(at, entry.substringAfter(SCHEDULE_FIELD_SEPARATOR, missingDelimiterValue = ""))
+    }
 }
 
 fun encodeStringSet(values: Set<String>): String = values.joinToString(",")

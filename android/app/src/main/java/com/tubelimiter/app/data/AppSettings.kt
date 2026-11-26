@@ -15,6 +15,8 @@ import com.tubelimiter.app.limit.DEFAULT_WEEKLY_LIMIT_MINUTES
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.LimitConfig
 import com.tubelimiter.app.limit.LimitFrequency
+import com.tubelimiter.app.limit.LimitRaiseLogEntry
+import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,6 +29,8 @@ private val KEY_LIMIT_WEEKLY = intPreferencesKey("weekly_limit_minutes")
 private val KEY_LIMIT_BOOST_DATE = stringPreferencesKey("limit_boost_date")
 private val KEY_LIMIT_BASE = stringPreferencesKey("limit_base")
 private val KEY_SESSION_WINDOW = intPreferencesKey("session_window_minutes")
+private val KEY_RAISE_REQUEST = stringPreferencesKey("limit_raise_request")
+private val KEY_RAISE_LOG = stringPreferencesKey("limit_raise_log")
 private val KEY_SESSION_LIMIT = intPreferencesKey("session_limit_minutes")
 private val KEY_LIMIT_FREQUENCY = stringPreferencesKey("daily_limit_frequency")
 private val KEY_MONITORING = booleanPreferencesKey("monitoring_enabled")
@@ -59,6 +63,8 @@ internal val SYNCED_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_LIMIT_BASE,
     KEY_SESSION_WINDOW,
     KEY_SESSION_LIMIT,
+    KEY_RAISE_REQUEST,
+    KEY_RAISE_LOG,
     KEY_EMERGENCY_ALLOWANCE,
     KEY_EMERGENCY_RESET,
     KEY_ALARM_INTERVAL,
@@ -95,6 +101,10 @@ data class Settings(
     val limitBoostDate: String? = null,
     /** [limitBoostDate]가 지나면 돌아갈 원래 한도. */
     val limitBase: LimitConfig? = null,
+    /** 10분 뒤 적용될 올리기 — [com.tubelimiter.app.limit.LimitRaiseRequest]. 없으면 null. */
+    val limitRaiseRequest: LimitRaiseRequest? = null,
+    /** 적용된 올리기의 이유, 오래된 순. 주간 리포트가 읽는다. */
+    val limitRaiseLog: List<LimitRaiseLogEntry> = emptyList(),
     /** 연속 시청 창 길이(분) — [com.tubelimiter.app.limit.SessionWindow]. */
     val sessionWindowMinutes: Int = DEFAULT_SESSION_WINDOW_MINUTES,
     /** 창 하나에서 볼 수 있는 분. 0 이하 = 연속 시청 제한 꺼짐. */
@@ -137,6 +147,8 @@ class AppSettings(private val context: Context) {
         ),
         limitBoostDate = this[KEY_LIMIT_BOOST_DATE],
         limitBase = decodeLimitConfig(this[KEY_LIMIT_BASE]),
+        limitRaiseRequest = decodeLimitRaiseRequest(this[KEY_RAISE_REQUEST]),
+        limitRaiseLog = decodeLimitRaiseLog(this[KEY_RAISE_LOG]),
         sessionWindowMinutes = this[KEY_SESSION_WINDOW] ?: DEFAULT_SESSION_WINDOW_MINUTES,
         sessionLimitMinutes = this[KEY_SESSION_LIMIT] ?: 0,
         monitoringEnabled = this[KEY_MONITORING] ?: true,
@@ -192,6 +204,9 @@ class AppSettings(private val context: Context) {
             prefs[KEY_LIMIT_BASE] = encodeLimitConfig(base)
         }
         prefs[KEY_SESSION_WINDOW] = settings.sessionWindowMinutes
+        val request = settings.limitRaiseRequest
+        if (request == null) prefs.remove(KEY_RAISE_REQUEST) else prefs[KEY_RAISE_REQUEST] = encodeLimitRaiseRequest(request)
+        prefs[KEY_RAISE_LOG] = encodeLimitRaiseLog(settings.limitRaiseLog)
         prefs[KEY_SESSION_LIMIT] = settings.sessionLimitMinutes
         prefs[KEY_LIMIT_FREQUENCY] = settings.limit.frequency.name
         prefs[KEY_MONITORING] = settings.monitoringEnabled

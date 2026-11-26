@@ -60,8 +60,8 @@ import com.tubelimiter.app.limit.minutesUntilNextScheduleStart
 import com.tubelimiter.app.limit.planEmergencyReset
 import com.tubelimiter.app.limit.planRolloverLimits
 import com.tubelimiter.app.limit.resolveFocusStopTime
+import com.tubelimiter.app.limit.settleSettings
 import com.tubelimiter.app.limit.shouldDisableHardcore
-import com.tubelimiter.app.limit.withExpiredBoostReverted
 import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
@@ -286,12 +286,12 @@ class UsageMonitorService : Service() {
         val now = System.currentTimeMillis()
         val today = effectiveDate(now)
         val todayKey = today.toString()
-        // 어제 "오늘만" 올린 한도는 오늘 첫 틱에 되돌린다. 이번 판정은 되돌린 값으로 하고, 저장과
-        // 서버 반영은 관문(saveSettings)을 타는 별도 작업으로 — 네트워크가 판정을 붙잡지 않게.
+        // 어제 "오늘만" 올린 한도는 되돌리고, 10분이 지난 올리기는 적용한다. 이번 판정은 정리한 값으로
+        // 하고, 저장과 서버 반영은 별도 작업으로 — 네트워크가 판정을 붙잡지 않게.
         val settings = settingsStore.settings.first().let { stored ->
-            stored.withExpiredBoostReverted(todayKey).also { reverted ->
-                if (reverted != stored) {
-                    scope.launch { runCatching { sync.saveSettings { it } }.onFailure { Log.e(TAG, "Boost revert failed", it) } }
+            settleSettings(stored, todayKey, now).also { settled ->
+                if (settled != stored) {
+                    scope.launch { runCatching { sync.settleDueSettings(now) }.onFailure { Log.e(TAG, "Settle failed", it) } }
                 }
             }
         }

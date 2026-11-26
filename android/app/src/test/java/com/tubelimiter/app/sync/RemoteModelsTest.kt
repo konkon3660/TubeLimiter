@@ -146,6 +146,8 @@ class RemoteModelsTest {
                 "limit_base",
                 "session_window_minutes",
                 "session_limit_minutes",
+                "limit_raise_request",
+                "limit_raise_log",
                 "emergency_config",
                 "alarm_interval_minutes",
                 "alarm_milestones_enabled",
@@ -485,6 +487,21 @@ class RemoteModelsTest {
         assertEquals(30, settings.sessionLimitMinutes)
         assertEquals(180, settings.sessionWindowMinutes)
         assertNull(settings.limitBoostDate)
+    }
+
+    @Test
+    fun `a pending raise and the reason log round-trip through the wire`() {
+        val request = com.tubelimiter.app.limit.LimitRaiseRequest(LimitConfig(dailyLimitMinutes = 500), "피곤함", 1_700_000_000_000L)
+        val log = listOf(com.tubelimiter.app.limit.LimitRaiseLogEntry(1L, "이유"))
+        val payload = Settings(limitRaiseRequest = request, limitRaiseLog = log).toRemoteJson("u")
+        val back = RemoteSettings(
+            limitRaiseRequest = payload["limit_raise_request"] as JsonObject,
+            limitRaiseLog = payload["limit_raise_log"] as kotlinx.serialization.json.JsonArray,
+        ).toSettings(Settings())
+        assertEquals(request, back.limitRaiseRequest)
+        assertEquals(log, back.limitRaiseLog)
+        // 서버의 null은 "대기 없음"이다.
+        assertNull(RemoteSettings(limitRaiseRequest = null).toSettings(Settings(limitRaiseRequest = request)).limitRaiseRequest)
     }
 
     @Test

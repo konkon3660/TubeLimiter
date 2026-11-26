@@ -105,6 +105,14 @@
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
+    <string name="home_raise_pending">Limit raise pending · applies in %1$s</string>
+    <string name="home_raise_cancel">Cancel</string>
+    <string name="raise_reason_title">Why raise the limit?</string>
+    <string name="raise_reason_hint">Write one line and the limit goes up in 10 minutes. Changed your mind? Cancel it on Home.</string>
+    <string name="raise_reason_label">Reason</string>
+    <string name="raise_reason_confirm">Raise in 10 min</string>
+    <string name="raise_reason_cancel">Never mind</string>
+    <string name="raise_queued_toast">The limit goes up in 10 minutes. You can cancel it on Home.</string>
     <string name="home_limit_boosted">Raised for today only · back to normal at 4 AM</string>
     <string name="home_session_open">This session %1$s of %2$s · resets at %3$s</string>
     <string name="home_session_idle">Session limit: %1$s per %2$s</string>
@@ -184,7 +192,7 @@
     <string name="settings_limit_mode_by_day">By weekday</string>
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
-    <string name="settings_limit_boost_hint">A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit stays.</string>
+    <string name="settings_limit_boost_hint">Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays.</string>
     <string name="settings_session">Session limit</string>
     <string name="settings_session_intro">How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted on this device only.</string>
     <string name="settings_session_limit">Watch time per window</string>

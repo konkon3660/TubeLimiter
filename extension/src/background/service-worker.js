@@ -76,7 +76,8 @@ import {
   advanceSessionWindow,
   sessionLimitReached
 } from '../lib/sessionWindow.js';
-import { LIMIT_FIELDS, revertExpiredBoost } from '../lib/limitBoost.js';
+import { LIMIT_FIELDS } from '../lib/limitBoost.js';
+import { settleSettings } from '../lib/limitRaise.js';
 
 const MAX_ELAPSED_MS = 10 * 60 * 1000; // 비정상적으로 큰 elapsed 값 방어
 const DEFAULT_DAILY_LIMIT_MS = 30 * 60 * 1000;
@@ -133,6 +134,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   // 오늘만 올린 한도의 날짜와 원래 한도(lib/limitBoost.js). null = 상향 없음.
   limit_boost_date: null,
   limit_base: null,
+  // 10분 뒤 적용될 올리기와 적용된 올리기의 이유(lib/limitRaise.js).
+  limit_raise_request: null,
+  limit_raise_log: [],
   // 연속 시청 창(lib/sessionWindow.js). 한도 0 = 꺼짐.
   session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
   session_limit_minutes: 0,
@@ -1405,25 +1409,40 @@ function sessionWindowMinutes() {
   return settingsCache.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
 }
 
-// 어제 "오늘만" 올린 한도를 되돌린다(lib/limitBoost.js). 캐시를 먼저 바꿔 이번 판정부터 원래 한도로
-// 막고, 서버에도 올린다. 실패하면 다음 pull이 상향을 다시 가져오고 여기서 또 되돌린다 — 같은 값이라
-// 겹쳐도 무해하고, 성공할 때까지 반복된다. 안드로이드 UsageMonitorService.tick 첫머리와 같은 일.
-async function revertExpiredLimitBoost() {
-  const reverted = revertExpiredBoost(settingsCache, getTodayDate());
-  if (reverted === settingsCache) return;
-  settingsCache = reverted;
+// 시간이 지나 바뀌어야 하는 설정을 정리한다(lib/limitRaise.js settleSettings): 어제 "오늘만" 올린
+// 한도는 되돌리고, 10분이 지난 올리기는 적용한다. 캐시를 먼저 바꿔 이번 판정부터 새 한도로 막고, 서버에도
+// 올린다. 실패하면 다음 pull이 옛 값을 다시 가져오고 여기서 또 정리한다 — 같은 값이라 겹쳐도 무해하고,
+// 성공할 때까지 반복된다. 안드로이드 UsageMonitorService.tick 첫머리와 같은 일.
+const SETTLED_FIELDS = [
+  ...LIMIT_FIELDS,
+  'limit_boost_date',
+  'limit_base',
+  'limit_raise_request',
+  'limit_raise_log'
+];
+
+async function settleDueSettings() {
+  const settled = settleSettings(settingsCache, getTodayDate(), Date.now());
+  if (settled === settingsCache) return;
+  settingsCache = settled;
   await setStorage({ settingsCache });
+  await pushSettingsFields(SETTLED_FIELDS, 'settle');
+}
+
+/** settingsCache의 일부 컬럼만 서버에 올린다. limit_raise_log는 not null이라 빈 배열로 접는다. */
+async function pushSettingsFields(fields, step) {
   const user = await getActiveUser();
   if (!user) return;
-  const patch = { limit_boost_date: null, limit_base: null };
-  for (const field of LIMIT_FIELDS) patch[field] = reverted[field];
+  const patch = {};
+  for (const field of fields) patch[field] = settingsCache[field] ?? null;
+  if (patch.limit_raise_log === null) patch.limit_raise_log = [];
   const { error } = await supabase.from('settings').update(patch).eq('user_id', user.id);
-  if (error) await recordFailure(DiagnosticKind.SYNC_SETTINGS, 'boost_revert', error);
+  if (error) await recordFailure(DiagnosticKind.SYNC_SETTINGS, step, error);
 }
 
 async function handleTick() {
   await refreshSettingsFromSupabase();
-  await revertExpiredLimitBoost();
+  await settleDueSettings();
   await trackUsage();
   await checkDateRollover();
   await checkHardcoreDisableCooldown();
@@ -1521,6 +1540,16 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // --- 메시지 핸들러 (팝업/옵션에서 오는 액션) ---
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  // 팝업의 "올리기 취소". 취소는 차단을 세게 만드는 쪽이라 관문 없이 바로 지운다.
+  if (request.action === 'cancelLimitRaise') {
+    (async () => {
+      settingsCache = { ...settingsCache, limit_raise_request: null };
+      await setStorage({ settingsCache });
+      await pushSettingsFields(['limit_raise_request'], 'raise_cancel');
+      sendResponse({ success: true });
+    })().catch(() => sendResponse({ success: false }));
+    return true;
+  }
   if (request.action === 'syncUsageNow') {
     (async () => {
       await trackUsage({ assumeFocused: true });

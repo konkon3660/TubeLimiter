@@ -16,7 +16,7 @@ export const LIMIT_FIELDS = Object.freeze([
   'weekly_limit_ms'
 ]);
 
-function pickLimit(settings) {
+export function pickLimit(settings) {
   const limit = {};
   for (const field of LIMIT_FIELDS) {
     if (settings?.[field] !== undefined) limit[field] = settings[field];

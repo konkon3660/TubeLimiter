@@ -19,7 +19,9 @@
 // 오프라인 편집 상태로 남는다.
 
 import { isHardcoreChangeAllowed } from './hardcoreLock.js';
-import { LIMIT_FIELDS, planLimitBoost, revertExpiredBoost } from './limitBoost.js';
+import { LIMIT_FIELDS, pickLimit, planLimitBoost } from './limitBoost.js';
+import { settleSettings } from './limitRaise.js';
+import { raisesLimit } from './hardcoreLock.js';
 import { getTodayDate } from './time.js';
 
 /** 옵션 화면이 어떤 모드로 뜨는가. */
@@ -265,22 +267,21 @@ export function planPendingSettingsPush({ pending, remote, cached } = {}) {
  * @param {object} input.patch 저장하려는 변경
  * @returns {{action: 'blocked'|'server'|'local', violations: Array, settings: object}}
  */
-export function planSettingsSave({ accessState, current, patch, today = getTodayDate() }) {
-  // 어제 올린 한도는 편집 전에 되돌린다 — 안 그러면 다른 설정만 바꿔도 어제의 상향이 "오늘 올렸다"로
-  // 다시 잡힌다(lib/limitBoost.js). 올리는 저장이면 원래 한도와 날짜를 같이 싣는다.
-  const base = revertExpiredBoost(current || {}, today);
+export function planSettingsSave({
+  accessState,
+  current,
+  patch,
+  today = getTodayDate(),
+  nowMs = Date.now(),
+  raiseReason = null
+}) {
+  // 순서가 계약이다(안드로이드 limit/LimitRaise.kt planSettingsEdit와 같다): (1) 지난 상향·끝난 대기를
+  // 먼저 정리하고, (2) 편집을 얹고, (3) 하드코어를 요청한 값 그대로 판정하고(막힐 올리기에 이유를
+  // 묻지 않게), (4) 올리기면 이유를 요구하고, (5) 한도는 그대로 두고 10분 뒤 적용할 요청만 남기고,
+  // (6) 오늘만 표식을 붙인다.
+  const base = settleSettings(current || {}, today, nowMs);
   const merged = { ...base, ...(patch || {}) };
-  const boost = planLimitBoost(base, merged, today);
-  const fullPatch = { ...(patch || {}), ...boost };
-  if (base !== current) {
-    for (const field of LIMIT_FIELDS) {
-      if (!(field in fullPatch)) fullPatch[field] = base[field];
-    }
-  }
-  const next = { ...merged, ...boost };
-  // 하드코어 판정도 되돌린 값 기준이다. 어제 올린 한도와 비교하면 되돌리기 전 틈에 "어제보다는
-  // 낮은" 상향이 통과한다.
-  const check = isHardcoreChangeAllowed(base, next);
+  const check = isHardcoreChangeAllowed(base, merged);
   if (!check.allowed) {
     return {
       action: 'blocked',
@@ -289,10 +290,41 @@ export function planSettingsSave({ accessState, current, patch, today = getToday
       patch: {}
     };
   }
+  const raising = raisesLimit(base, merged);
+  if (raising && !raiseReason?.trim()) {
+    return { action: 'needsReason', violations: [], settings: current || {}, patch: {} };
+  }
+
+  const queued = raising
+    ? {
+        ...merged,
+        ...pickLimit(base),
+        limit_raise_request: {
+          limit: pickLimit(merged),
+          reason: raiseReason.trim(),
+          requested_at: nowMs
+        }
+      }
+    : merged;
+  const boost = planLimitBoost(base, queued, today);
+  const next = { ...queued, ...boost };
+
+  const fullPatch = { ...(patch || {}), ...boost };
+  if (raising) {
+    Object.assign(fullPatch, pickLimit(base));
+    fullPatch.limit_raise_request = next.limit_raise_request;
+  }
+  // 정리 단계에서 바뀐 값(되돌린 한도, 적용된 올리기)도 이번 저장에 실어 보낸다.
+  if (base !== current) {
+    for (const field of [...LIMIT_FIELDS, 'limit_raise_request', 'limit_raise_log']) {
+      if (!(field in fullPatch)) fullPatch[field] = base[field] ?? null;
+    }
+  }
   return {
     action: accessState === ACCESS_STATE.online ? 'server' : 'local',
     violations: [],
     settings: next,
-    patch: fullPatch
+    patch: fullPatch,
+    raiseQueued: raising
   };
 }

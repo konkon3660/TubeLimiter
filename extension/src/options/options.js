@@ -70,6 +70,8 @@ const DEFAULT_FORM_SETTINGS = Object.freeze({
   weekly_limit_ms: 210 * 60000,
   limit_boost_date: null,
   limit_base: null,
+  limit_raise_request: null,
+  limit_raise_log: [],
   session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
   session_limit_minutes: 0,
   shorts_limit_ms: 0,
@@ -187,14 +189,15 @@ async function notifyBackground() {
  *
  * @returns {Promise<{ok: boolean, offline?: boolean, violations?: Array, error?: object}>}
  */
-async function persistSettings(patch) {
-  const plan = planSettingsSave({ accessState, current: currentSettings, patch });
+async function persistSettings(patch, raiseReason = null) {
+  const plan = planSettingsSave({ accessState, current: currentSettings, patch, raiseReason });
+  if (plan.action === 'needsReason') return { ok: false, needsReason: true };
   if (plan.action === 'blocked') return { ok: false, violations: plan.violations };
 
   // 올리는 저장이면 plan.patch에 원래 한도와 날짜(limit_boost_date/limit_base)가 붙어 있다.
   if (plan.action === 'local') {
     await saveLocally(plan.patch, plan.settings);
-    return { ok: true, offline: true };
+    return { ok: true, offline: true, raiseQueued: plan.raiseQueued };
   }
 
   const { error } = await supabase
@@ -207,7 +210,7 @@ async function persistSettings(patch) {
     if (isOfflineFailure(error)) {
       accessState = ACCESS_STATE.offline;
       await saveLocally(plan.patch, plan.settings);
-      return { ok: true, offline: true };
+      return { ok: true, offline: true, raiseQueued: plan.raiseQueued };
     }
     return { ok: false, error };
   }
@@ -215,7 +218,7 @@ async function persistSettings(patch) {
   currentSettings = plan.settings;
   await setStorage({ settingsCache: currentSettings });
   await notifyBackground();
-  return { ok: true, offline: false };
+  return { ok: true, offline: false, raiseQueued: plan.raiseQueued };
 }
 
 /** persistSettings 실패 결과를 화면 문구로. */
@@ -709,9 +712,25 @@ document.getElementById('saveButton').addEventListener('click', async () => {
   // 하드코어 잠금은 입력 disabled가 아니라 **저장 직전 판정**이 최종 관문이다(온라인·오프라인
   // 공통). 화면에서 가리는 것만으로는 다른 탭에 열어둔 옛 옵션 페이지나 갱신 전 상태로 저장하는
   // 경로가 남는다 — 판정은 persistSettings 안의 planSettingsSave가 한다.
-  const result = await persistSettings(settings);
+  let result = await persistSettings(settings);
+  // 한도를 올리는 저장은 이유를 받아야 한다(lib/limitRaise.js) — 10분 뒤에 적용된다.
+  if (result.needsReason) {
+    const reason = window.prompt(t('options_raise_reason_prompt'));
+    if (!reason?.trim()) {
+      statusEl.textContent = '';
+      fillForm(currentSettings);
+      return;
+    }
+    result = await persistSettings(settings, reason);
+  }
   if (!result.ok) {
     statusEl.textContent = saveFailureText(result);
+    return;
+  }
+  if (result.raiseQueued) {
+    // 한도는 아직 그대로라 입력칸을 지금 값으로 되돌린다.
+    fillForm(currentSettings);
+    statusEl.textContent = t('options_raise_queued');
     return;
   }
 
