@@ -26,6 +26,7 @@ export const HARDCORE_VIOLATION = Object.freeze({
   limitMode: 'options_hardcore_violation_limit_mode',
   sessionLimit: 'options_hardcore_violation_session_limit',
   sessionWindow: 'options_hardcore_violation_session_window',
+  taper: 'options_hardcore_violation_taper',
   shortsLimit: 'options_hardcore_violation_shorts_limit',
   whitelist: 'options_hardcore_violation_whitelist',
   emergencyUses: 'options_hardcore_violation_emergency',
@@ -216,6 +217,15 @@ export function findHardcoreViolations(previous, next) {
   }
   if (Number(draft.session_window_minutes) < Number(prev.session_window_minutes)) {
     add('session_window_minutes', HARDCORE_VIOLATION.sessionWindow);
+  }
+
+  // 감량 목표: 새로 거는 건 강화라 통과하고, 이미 걸린 목표를 지우거나 바꾸는 건 앞으로 내려갈 몫을
+  // 없애는 약화다.
+  if (
+    prev.taper_goal &&
+    JSON.stringify(draft.taper_goal ?? null) !== JSON.stringify(prev.taper_goal)
+  ) {
+    add('taper_goal', HARDCORE_VIOLATION.taper);
   }
 
   // Shorts 항상 차단: 켜져 있던 걸 끄는 것만 금지.

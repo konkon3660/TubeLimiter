@@ -9,6 +9,7 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitRaiseLogEntry
 import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.TaperGoal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -45,6 +46,7 @@ data class RemoteSettings(
     @SerialName("session_window_minutes") val sessionWindowMinutes: Int? = null,
     @SerialName("limit_raise_request") val limitRaiseRequest: JsonObject? = null,
     @SerialName("limit_raise_log") val limitRaiseLog: JsonArray? = null,
+    @SerialName("taper_goal") val taperGoal: JsonObject? = null,
     @SerialName("session_limit_minutes") val sessionLimitMinutes: Int? = null,
     @SerialName("emergency_config") val emergencyConfig: JsonObject? = null,
     @SerialName("alarm_interval_minutes") val alarmIntervalMinutes: Int? = null,
@@ -127,6 +129,7 @@ object SettingsColumn {
     const val SESSION_WINDOW_MINUTES = "session_window_minutes"
     const val LIMIT_RAISE_REQUEST = "limit_raise_request"
     const val LIMIT_RAISE_LOG = "limit_raise_log"
+    const val TAPER_GOAL = "taper_goal"
     const val SESSION_LIMIT_MINUTES = "session_limit_minutes"
     const val EMERGENCY_CONFIG = "emergency_config"
     const val ALARM_INTERVAL_MINUTES = "alarm_interval_minutes"
@@ -147,6 +150,7 @@ val SETTINGS_COLUMNS = listOf(
     SettingsColumn.SESSION_LIMIT_MINUTES,
     SettingsColumn.LIMIT_RAISE_REQUEST,
     SettingsColumn.LIMIT_RAISE_LOG,
+    SettingsColumn.TAPER_GOAL,
     SettingsColumn.EMERGENCY_CONFIG,
     SettingsColumn.ALARM_INTERVAL_MINUTES,
     SettingsColumn.ALARM_MILESTONES_ENABLED,
@@ -185,6 +189,8 @@ fun RemoteSettings.toSettings(local: Settings): Settings = Settings(
     // 요청도 null이 "대기 없음"이라는 진짜 값이다(상향 표식과 같은 이유).
     limitRaiseRequest = limitRaiseRequest?.let { decodeRaiseRequest(it, local.limit) },
     limitRaiseLog = limitRaiseLog?.let(::decodeRaiseLog) ?: local.limitRaiseLog,
+    // null이 "목표 없음"이라는 진짜 값이다.
+    taperGoal = taperGoal?.let(::decodeTaperGoalJson),
     sessionLimitMinutes = sessionLimitMinutes ?: local.sessionLimitMinutes,
     monitoringEnabled = local.monitoringEnabled,
     emergencyAllowance = emergencyConfig?.get("dailyUses")?.jsonPrimitive?.intOrNull
@@ -225,6 +231,7 @@ fun Settings.toRemoteJson(userId: String, columns: Set<String>? = null): JsonObj
         put(SettingsColumn.LIMIT_BASE, limitBase?.takeIf { limitBoostDate != null }?.let(::encodeLimitColumns) ?: JsonNull)
         put(SettingsColumn.SESSION_WINDOW_MINUTES, sessionWindowMinutes)
         put(SettingsColumn.LIMIT_RAISE_REQUEST, limitRaiseRequest?.let(::encodeRaiseRequest) ?: JsonNull)
+        put(SettingsColumn.TAPER_GOAL, taperGoal?.let(::encodeTaperGoalJson) ?: JsonNull)
         put(
             SettingsColumn.LIMIT_RAISE_LOG,
             buildJsonArray {
@@ -279,6 +286,7 @@ fun changedSettingsColumns(previous: Settings, next: Settings): Set<String> = bu
     if (previous.sessionWindowMinutes != next.sessionWindowMinutes) add(SettingsColumn.SESSION_WINDOW_MINUTES)
     if (previous.limitRaiseRequest != next.limitRaiseRequest) add(SettingsColumn.LIMIT_RAISE_REQUEST)
     if (previous.limitRaiseLog != next.limitRaiseLog) add(SettingsColumn.LIMIT_RAISE_LOG)
+    if (previous.taperGoal != next.taperGoal) add(SettingsColumn.TAPER_GOAL)
     if (previous.sessionLimitMinutes != next.sessionLimitMinutes) add(SettingsColumn.SESSION_LIMIT_MINUTES)
     // 두 값이 한 jsonb 컬럼에 같이 들어가므로 하나만 바뀌어도 컬럼 전체가 달라진 것이다.
     if (previous.emergencyAllowance != next.emergencyAllowance ||
@@ -324,6 +332,9 @@ fun Settings.withColumnsFrom(source: Settings, columns: Set<String>): Settings {
     }
     if (SettingsColumn.LIMIT_RAISE_LOG in columns) {
         result = result.copy(limitRaiseLog = source.limitRaiseLog)
+    }
+    if (SettingsColumn.TAPER_GOAL in columns) {
+        result = result.copy(taperGoal = source.taperGoal)
     }
     if (SettingsColumn.SESSION_WINDOW_MINUTES in columns) {
         result = result.copy(sessionWindowMinutes = source.sessionWindowMinutes)
@@ -394,6 +405,30 @@ private fun decodeRaiseRequest(raw: JsonObject, fallback: LimitConfig): LimitRai
         limit = decodeLimitColumns(limit, fallback),
         reason = raw["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         requestedAtMillis = requestedAt,
+    )
+}
+
+/** `taper_goal` = `{frequency, start_minutes, target_minutes, weeks, start_week}`. 확장과 같은 모양. */
+private fun encodeTaperGoalJson(goal: TaperGoal): JsonObject = buildJsonObject {
+    put("frequency", encodeFrequency(goal.frequency))
+    put("start_minutes", goal.startMinutes)
+    put("target_minutes", goal.targetMinutes)
+    put("weeks", goal.weeks)
+    put("start_week", goal.startWeek)
+}
+
+private fun decodeTaperGoalJson(raw: JsonObject): TaperGoal? {
+    val frequency = when (raw["frequency"]?.jsonPrimitive?.contentOrNull) {
+        "daily" -> LimitFrequency.DAILY
+        "weekly" -> LimitFrequency.WEEKLY
+        else -> return null
+    }
+    return TaperGoal(
+        frequency = frequency,
+        startMinutes = raw["start_minutes"]?.jsonPrimitive?.intOrNull ?: return null,
+        targetMinutes = raw["target_minutes"]?.jsonPrimitive?.intOrNull ?: return null,
+        weeks = raw["weeks"]?.jsonPrimitive?.intOrNull ?: return null,
+        startWeek = raw["start_week"]?.jsonPrimitive?.contentOrNull ?: return null,
     )
 }
 

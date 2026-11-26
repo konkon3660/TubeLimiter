@@ -194,6 +194,18 @@
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
     <string name="settings_limit_boost_hint">Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays.</string>
+    <string name="settings_taper">Gradual cut</string>
+    <string name="settings_taper_intro">Set a target and a period, and the limit drops by the same step every Monday at 4 AM. It lasts longer than cutting all at once.</string>
+    <string name="settings_taper_target">Target limit (minutes)</string>
+    <string name="settings_taper_weeks">Period</string>
+    <plurals name="settings_taper_weeks_value">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <string name="settings_taper_start">Start cutting</string>
+    <string name="settings_taper_active">This week %1$s · next week %2$s · target %3$s</string>
+    <string name="settings_taper_cancel">Stop the gradual cut</string>
+    <string name="settings_taper_by_day">Not available in by-weekday mode. Switch to same-every-day or weekly to use it.</string>
     <string name="settings_session">Session limit</string>
     <string name="settings_session_intro">How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted on this device only.</string>
     <string name="settings_session_limit">Watch time per window</string>
@@ -238,6 +250,7 @@
     <string name="settings_hardcore_violation_daily_limit">The daily limit can\'t go up (switching it to unlimited counts too).</string>
     <string name="settings_hardcore_violation_by_day_limit">Per-day limits can\'t go up.</string>
     <string name="settings_hardcore_violation_limit_mode">Switching the limit mode would raise your real limit.</string>
+    <string name="settings_hardcore_violation_taper">The gradual cut can\'t be stopped or changed in hardcore mode.</string>
     <string name="settings_hardcore_violation_session_limit">The session limit can\'t go up or be turned off.</string>
     <string name="settings_hardcore_violation_session_window">The session window can\'t get shorter.</string>
     <string name="settings_hardcore_violation_weekly_limit">The weekly limit can\'t go up (switching it to unlimited counts too).</string>

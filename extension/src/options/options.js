@@ -36,7 +36,8 @@ import {
   whitelistVideoId
 } from '../lib/whitelist.js';
 import { applyI18n, t, tCount } from '../lib/i18n.js';
-import { getTodayDate } from '../lib/time.js';
+import { addDaysToDate, getTodayDate } from '../lib/time.js';
+import { scheduledMinutes, startTaper } from '../lib/taper.js';
 import { revertExpiredBoost } from '../lib/limitBoost.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES } from '../lib/sessionWindow.js';
 
@@ -72,6 +73,7 @@ const DEFAULT_FORM_SETTINGS = Object.freeze({
   limit_base: null,
   limit_raise_request: null,
   limit_raise_log: [],
+  taper_goal: null,
   session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
   session_limit_minutes: 0,
   shorts_limit_ms: 0,
@@ -254,6 +256,44 @@ async function updateHardcoreFields(fields) {
   }
   renderHardcoreState();
 }
+
+// --- 점진적 감량 (lib/taper.js) ---
+// 목표가 있으면 이번 주·다음 주 한도와 목표를, 없으면 목표·기간 입력을 보여준다.
+function renderTaper() {
+  const goal = currentSettings?.taper_goal;
+  document.getElementById('taperActive').style.display = goal ? '' : 'none';
+  document.getElementById('taperSetup').style.display = goal ? 'none' : '';
+  if (!goal) return;
+  const today = getTodayDate();
+  document.getElementById('taperStatus').textContent = t('options_taper_status', [
+    String(scheduledMinutes(goal, today)),
+    String(scheduledMinutes(goal, addDaysToDate(today, 7))),
+    String(goal.target_minutes)
+  ]);
+}
+
+document.getElementById('startTaperButton').addEventListener('click', async () => {
+  const notice = document.getElementById('taperNotice');
+  const goal = startTaper(
+    currentSettings,
+    Number(document.getElementById('taperTargetInput').value),
+    Number(document.getElementById('taperWeeksSelect').value),
+    getTodayDate()
+  );
+  if (!goal) {
+    notice.textContent = t('options_taper_cannot_start');
+    return;
+  }
+  const result = await persistSettings({ taper_goal: goal });
+  notice.textContent = result.ok ? '' : saveFailureText(result);
+  renderTaper();
+});
+
+document.getElementById('stopTaperButton').addEventListener('click', async () => {
+  const result = await persistSettings({ taper_goal: null });
+  if (!result.ok) alert(saveFailureText(result));
+  renderTaper();
+});
 
 document.getElementById('enableHardcoreButton').addEventListener('click', () => {
   updateHardcoreFields({ hardcore_mode: true, hardcore_disable_requested_at: null });
@@ -668,6 +708,7 @@ function fillForm(loaded) {
 
   currentSettings = settings;
   renderHardcoreState();
+  renderTaper();
 }
 
 function collectSettings() {

@@ -37,6 +37,9 @@ create table if not exists settings (
   -- 적용된 올리기의 이유는 limit_raise_log([{at(ms), reason}], 최근 30개)에 쌓인다.
   limit_raise_request jsonb,
   limit_raise_log jsonb not null default '[]'::jsonb,
+  -- 점진적 감량 목표: {frequency('daily'|'weekly'), start_minutes, target_minutes, weeks, start_week}.
+  -- 매주 월요일(4시 컷오프)마다 같은 양씩 그 모드의 한도를 내린다. null = 목표 없음.
+  taper_goal jsonb,
   -- 연속 시청 제한(Claude식 시간 창): 보기 시작한 순간부터 session_window_minutes 동안
   -- session_limit_minutes까지. 0 = 꺼짐. 창 상태는 기기별 로컬 값이라 서버에 없다.
   session_window_minutes integer not null default 300,
@@ -87,6 +90,8 @@ alter table settings add column if not exists session_limit_minutes integer not 
 -- 올리기 10분 대기와 이유 기록(lib/limitRaise.js, limit/LimitRaise.kt).
 alter table settings add column if not exists limit_raise_request jsonb;
 alter table settings add column if not exists limit_raise_log jsonb not null default '[]'::jsonb;
+-- 점진적 감량 목표(lib/taper.js, limit/Taper.kt).
+alter table settings add column if not exists taper_goal jsonb;
 
 create table if not exists streaks (
   user_id uuid primary key references auth.users(id) on delete cascade,

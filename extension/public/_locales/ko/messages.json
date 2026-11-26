@@ -929,5 +929,24 @@
     "description": "$1: m:ss countdown."
   },
   "popup_raise_cancel": { "message": "취소" },
-  "popup_streak_missed_once": { "message": "어제 한 번 놓쳤어요 · 오늘 지키면 스트릭이 이어져요" }
+  "popup_streak_missed_once": { "message": "어제 한 번 놓쳤어요 · 오늘 지키면 스트릭이 이어져요" },
+  "options_section_taper": { "message": "📉 점진적 감량" },
+  "options_taper_hint": {
+    "message": "목표와 기간을 정하면 매주 월요일 새벽 4시마다 같은 양씩 한도가 내려가요(매일 같음·주간 모드). 하드코어 중에는 그만둘 수 없어요."
+  },
+  "options_taper_target_label": { "message": "목표 한도(분)" },
+  "options_taper_weeks_label": { "message": "기간" },
+  "options_taper_weeks_4": { "message": "4주" },
+  "options_taper_weeks_8": { "message": "8주" },
+  "options_taper_weeks_12": { "message": "12주" },
+  "options_taper_start": { "message": "감량 시작" },
+  "options_taper_stop": { "message": "감량 목표 그만두기" },
+  "options_taper_cannot_start": {
+    "message": "지금 한도가 이미 목표 이하이거나, 요일별 모드라 시작할 수 없어요."
+  },
+  "options_taper_status": {
+    "message": "이번 주 $1분 · 다음 주 $2분 · 목표 $3분",
+    "description": "$1/$2/$3: minutes (per day or per week, matching the limit style)."
+  },
+  "options_hardcore_violation_taper": { "message": "감량 목표 그만두기·바꾸기" }
 }

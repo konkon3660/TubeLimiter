@@ -137,6 +137,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   // 10분 뒤 적용될 올리기와 적용된 올리기의 이유(lib/limitRaise.js).
   limit_raise_request: null,
   limit_raise_log: [],
+  // 점진적 감량 목표(lib/taper.js). null = 없음.
+  taper_goal: null,
   // 연속 시청 창(lib/sessionWindow.js). 한도 0 = 꺼짐.
   session_window_minutes: DEFAULT_SESSION_WINDOW_MINUTES,
   session_limit_minutes: 0,

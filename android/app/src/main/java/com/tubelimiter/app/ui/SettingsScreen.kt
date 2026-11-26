@@ -72,6 +72,7 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.SESSION_LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.SESSION_WINDOW_PRESETS_MINUTES
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.TAPER_WEEK_PRESETS
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
 import com.tubelimiter.app.limit.WEEKLY_LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.minutesToMillis
@@ -119,6 +120,11 @@ fun SettingsScreen(
     onByDayChange: (Int, Int) -> Unit,
     onWeeklyLimitChange: (Int) -> Unit,
     onSessionWindowChange: (Int) -> Unit,
+    /** 감량 목표 시작(목표 분, 주 수) / 취소. 오늘 날짜 기준 계산은 화면이 아니라 호출자가 한다. */
+    onStartTaper: (Int, Int) -> Unit,
+    onCancelTaper: () -> Unit,
+    /** 감량 목표가 있으면 (이번 주 분, 다음 주 분). */
+    taperSchedule: Pair<Int, Int>?,
     onSessionLimitChange: (Int) -> Unit,
     onFrequencyChange: (LimitFrequency) -> Unit,
     onEmergencyAllowanceChange: (Int) -> Unit,
@@ -248,6 +254,13 @@ fun SettingsScreen(
             }
             HelperText(stringResource(R.string.settings_limit_boost_hint))
         }
+
+        TaperCard(
+            settings = settings,
+            schedule = taperSchedule,
+            onStart = onStartTaper,
+            onCancel = onCancelTaper,
+        )
 
         SectionCard(title = stringResource(R.string.settings_session)) {
             HelperText(stringResource(R.string.settings_session_intro))
@@ -480,6 +493,66 @@ fun SettingsScreen(
                     onDeleteAccount()
                 },
             )
+        }
+    }
+}
+
+/**
+ * 점진적 감량 목표. 목표가 없으면 목표 분과 기간을 받아 시작하고, 있으면 이번 주·다음 주 한도와 목표를
+ * 보여준다. 단위는 모드를 따른다(매일 같음 = 하루, 주간 = 한 주). 요일별 모드는 대상이 아니다.
+ */
+@Composable
+private fun TaperCard(
+    settings: Settings,
+    schedule: Pair<Int, Int>?,
+    onStart: (Int, Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val goal = settings.taperGoal
+    SectionCard(title = stringResource(R.string.settings_taper)) {
+        if (goal != null && schedule != null) {
+            HelperText(
+                stringResource(
+                    R.string.settings_taper_active,
+                    formatDuration(context, minutesToMillis(schedule.first)),
+                    formatDuration(context, minutesToMillis(schedule.second)),
+                    formatDuration(context, minutesToMillis(goal.targetMinutes)),
+                ),
+            )
+            OutlinedButton(onClick = onCancel, modifier = cardButtonModifier) {
+                Text(stringResource(R.string.settings_taper_cancel))
+            }
+            return@SectionCard
+        }
+        if (settings.limit.frequency == LimitFrequency.BY_DAY) {
+            HelperText(stringResource(R.string.settings_taper_by_day))
+            return@SectionCard
+        }
+        HelperText(stringResource(R.string.settings_taper_intro))
+        val current = if (settings.limit.frequency == LimitFrequency.WEEKLY) {
+            settings.limit.weeklyLimitMinutes
+        } else {
+            settings.limit.dailyLimitMinutes
+        }
+        var target by remember(current) { mutableStateOf((current / 2).coerceAtLeast(1)) }
+        var weeks by remember { mutableStateOf(TAPER_WEEK_PRESETS[1]) }
+        NumberEntryField(
+            label = stringResource(R.string.settings_taper_target),
+            value = target,
+            minValue = 1,
+            onCommit = { target = it },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SubHeading(stringResource(R.string.settings_taper_weeks))
+        ChipGroup(
+            options = TAPER_WEEK_PRESETS,
+            selected = weeks,
+            label = { pluralStringResource(R.plurals.settings_taper_weeks_value, it, it) },
+            onSelect = { weeks = it },
+        )
+        Button(onClick = { onStart(target, weeks) }, modifier = cardButtonModifier) {
+            Text(stringResource(R.string.settings_taper_start))
         }
     }
 }
@@ -773,6 +846,7 @@ private fun hardcoreViolationLabelRes(violation: HardcoreViolation): Int = when 
     HardcoreViolation.WEEKLY_LIMIT -> R.string.settings_hardcore_violation_weekly_limit
     HardcoreViolation.SESSION_LIMIT -> R.string.settings_hardcore_violation_session_limit
     HardcoreViolation.SESSION_WINDOW -> R.string.settings_hardcore_violation_session_window
+    HardcoreViolation.TAPER -> R.string.settings_hardcore_violation_taper
     HardcoreViolation.EMERGENCY -> R.string.settings_hardcore_violation_emergency
     HardcoreViolation.SCHEDULE -> R.string.settings_hardcore_violation_schedule
 }
@@ -1004,6 +1078,9 @@ private fun SettingsScreenPreview() {
             onByDayChange = { _, _ -> },
             onWeeklyLimitChange = {},
             onSessionWindowChange = {},
+            onStartTaper = { _, _ -> },
+            onCancelTaper = {},
+            taperSchedule = null,
             onSessionLimitChange = {},
             onFrequencyChange = {},
             onEmergencyAllowanceChange = {},

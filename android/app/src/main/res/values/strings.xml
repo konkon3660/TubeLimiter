@@ -206,6 +206,17 @@
     <string name="settings_limit_mode_weekly">주간</string>
     <string name="settings_weekly_limit">주간 한도</string>
     <string name="settings_limit_boost_hint">올리려면 이유를 적고 10분을 기다려야 해요. 올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 바로, 계속 유지돼요.</string>
+    <string name="settings_taper">점진적 감량</string>
+    <string name="settings_taper_intro">목표와 기간을 정하면 매주 월요일 새벽 4시마다 같은 양씩 한도가 내려가요. 한 번에 확 줄이는 것보다 오래 갑니다.</string>
+    <string name="settings_taper_target">목표 한도(분)</string>
+    <string name="settings_taper_weeks">기간</string>
+    <plurals name="settings_taper_weeks_value">
+        <item quantity="other">%1$d주</item>
+    </plurals>
+    <string name="settings_taper_start">감량 시작</string>
+    <string name="settings_taper_active">이번 주 %1$s · 다음 주 %2$s · 목표 %3$s</string>
+    <string name="settings_taper_cancel">감량 목표 그만두기</string>
+    <string name="settings_taper_by_day">요일별 모드에서는 쓸 수 없어요. 매일 같음이나 주간으로 바꾸면 쓸 수 있어요.</string>
     <string name="settings_session">연속 시청 제한</string>
     <string name="settings_session_intro">보기 시작한 순간부터 정한 시간 동안 볼 수 있는 양이에요. 다 쓰면 그 시간이 끝날 때까지 막혀요. 일일·주간 한도와 따로 걸리고, 이 기기에서 본 시간만 셉니다.</string>
     <string name="settings_session_limit">한 번에 볼 수 있는 시간</string>
@@ -252,6 +263,7 @@
     <string name="settings_hardcore_violation_daily_limit">일일 한도는 늘릴 수 없어요(한도 없음으로 바꾸는 것도 마찬가지예요).</string>
     <string name="settings_hardcore_violation_by_day_limit">요일별 한도는 늘릴 수 없어요.</string>
     <string name="settings_hardcore_violation_limit_mode">한도 모드를 바꾸면 실제 한도가 늘어나요.</string>
+    <string name="settings_hardcore_violation_taper">하드코어 중에는 감량 목표를 그만두거나 바꿀 수 없어요.</string>
     <string name="settings_hardcore_violation_session_limit">연속 시청 한도는 늘리거나 끌 수 없어요.</string>
     <string name="settings_hardcore_violation_session_window">연속 시청 시간 창은 짧게 할 수 없어요.</string>
     <string name="settings_hardcore_violation_weekly_limit">주간 한도는 늘릴 수 없어요(한도 없음으로 바꾸는 것도 마찬가지예요).</string>

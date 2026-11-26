@@ -148,6 +148,7 @@ class RemoteModelsTest {
                 "session_limit_minutes",
                 "limit_raise_request",
                 "limit_raise_log",
+                "taper_goal",
                 "emergency_config",
                 "alarm_interval_minutes",
                 "alarm_milestones_enabled",

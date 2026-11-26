@@ -637,6 +637,43 @@
       </div>
 
       <div class="control-section">
+        <h4 data-i18n="options_section_taper"></h4>
+        <div id="taperActive" style="display: none">
+          <div class="input-hint" id="taperStatus"></div>
+          <button
+            type="button"
+            id="stopTaperButton"
+            class="btn-secondary"
+            style="margin-top: 8px; width: auto"
+            data-i18n="options_taper_stop"
+          ></button>
+        </div>
+        <div id="taperSetup">
+          <div class="input-hint" data-i18n="options_taper_hint"></div>
+          <div class="field-row">
+            <label for="taperTargetInput" data-i18n="options_taper_target_label"></label>
+            <input type="number" id="taperTargetInput" min="1" value="60" />
+          </div>
+          <div class="field-row">
+            <label for="taperWeeksSelect" data-i18n="options_taper_weeks_label"></label>
+            <select id="taperWeeksSelect">
+              <option value="4" data-i18n="options_taper_weeks_4"></option>
+              <option value="8" data-i18n="options_taper_weeks_8" selected></option>
+              <option value="12" data-i18n="options_taper_weeks_12"></option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="startTaperButton"
+            class="btn-primary"
+            style="width: auto"
+            data-i18n="options_taper_start"
+          ></button>
+          <div class="input-hint" id="taperNotice"></div>
+        </div>
+      </div>
+
+      <div class="control-section">
         <h4 data-i18n="options_section_hardcore"></h4>
         <div id="hardcoreOffBlock" class="field-row">
           <div class="input-hint" data-i18n="options_hardcore_off_hint"></div>

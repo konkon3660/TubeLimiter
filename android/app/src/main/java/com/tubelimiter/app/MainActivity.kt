@@ -77,6 +77,8 @@ import com.tubelimiter.app.limit.isScheduleActive
 import com.tubelimiter.app.limit.limitProgress
 import com.tubelimiter.app.limit.limitReached
 import com.tubelimiter.app.limit.minutesToMillis
+import com.tubelimiter.app.limit.scheduledMinutes
+import com.tubelimiter.app.limit.startTaper
 import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
@@ -659,6 +661,15 @@ fun AppRoot() {
                         }
                     },
                     onSessionWindowChange = { minutes -> editSettings { it.copy(sessionWindowMinutes = minutes) } },
+                    onStartTaper = { target, weeks ->
+                        editSettings { current ->
+                            startTaper(current.limit, target, weeks, today)?.let { current.copy(taperGoal = it) } ?: current
+                        }
+                    },
+                    onCancelTaper = { editSettings { it.copy(taperGoal = null) } },
+                    taperSchedule = settings.taperGoal?.let {
+                        it.scheduledMinutes(today) to it.scheduledMinutes(today.plusWeeks(1))
+                    },
                     onSessionLimitChange = { minutes -> editSettings { it.copy(sessionLimitMinutes = minutes) } },
                     onWeeklyLimitChange = { minutes ->
                         editSettings { it.copy(limit = it.limit.copy(weeklyLimitMinutes = minutes)) }

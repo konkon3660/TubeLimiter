@@ -18,6 +18,7 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitRaiseLogEntry
 import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.TaperGoal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -31,6 +32,7 @@ private val KEY_LIMIT_BASE = stringPreferencesKey("limit_base")
 private val KEY_SESSION_WINDOW = intPreferencesKey("session_window_minutes")
 private val KEY_RAISE_REQUEST = stringPreferencesKey("limit_raise_request")
 private val KEY_RAISE_LOG = stringPreferencesKey("limit_raise_log")
+private val KEY_TAPER = stringPreferencesKey("taper_goal")
 private val KEY_SESSION_LIMIT = intPreferencesKey("session_limit_minutes")
 private val KEY_LIMIT_FREQUENCY = stringPreferencesKey("daily_limit_frequency")
 private val KEY_MONITORING = booleanPreferencesKey("monitoring_enabled")
@@ -65,6 +67,7 @@ internal val SYNCED_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_SESSION_LIMIT,
     KEY_RAISE_REQUEST,
     KEY_RAISE_LOG,
+    KEY_TAPER,
     KEY_EMERGENCY_ALLOWANCE,
     KEY_EMERGENCY_RESET,
     KEY_ALARM_INTERVAL,
@@ -105,6 +108,8 @@ data class Settings(
     val limitRaiseRequest: LimitRaiseRequest? = null,
     /** 적용된 올리기의 이유, 오래된 순. 주간 리포트가 읽는다. */
     val limitRaiseLog: List<LimitRaiseLogEntry> = emptyList(),
+    /** 점진적 감량 목표 — [com.tubelimiter.app.limit.TaperGoal]. 없으면 null. */
+    val taperGoal: TaperGoal? = null,
     /** 연속 시청 창 길이(분) — [com.tubelimiter.app.limit.SessionWindow]. */
     val sessionWindowMinutes: Int = DEFAULT_SESSION_WINDOW_MINUTES,
     /** 창 하나에서 볼 수 있는 분. 0 이하 = 연속 시청 제한 꺼짐. */
@@ -149,6 +154,7 @@ class AppSettings(private val context: Context) {
         limitBase = decodeLimitConfig(this[KEY_LIMIT_BASE]),
         limitRaiseRequest = decodeLimitRaiseRequest(this[KEY_RAISE_REQUEST]),
         limitRaiseLog = decodeLimitRaiseLog(this[KEY_RAISE_LOG]),
+        taperGoal = decodeTaperGoal(this[KEY_TAPER]),
         sessionWindowMinutes = this[KEY_SESSION_WINDOW] ?: DEFAULT_SESSION_WINDOW_MINUTES,
         sessionLimitMinutes = this[KEY_SESSION_LIMIT] ?: 0,
         monitoringEnabled = this[KEY_MONITORING] ?: true,
@@ -207,6 +213,8 @@ class AppSettings(private val context: Context) {
         val request = settings.limitRaiseRequest
         if (request == null) prefs.remove(KEY_RAISE_REQUEST) else prefs[KEY_RAISE_REQUEST] = encodeLimitRaiseRequest(request)
         prefs[KEY_RAISE_LOG] = encodeLimitRaiseLog(settings.limitRaiseLog)
+        val taper = settings.taperGoal
+        if (taper == null) prefs.remove(KEY_TAPER) else prefs[KEY_TAPER] = encodeTaperGoal(taper)
         prefs[KEY_SESSION_LIMIT] = settings.sessionLimitMinutes
         prefs[KEY_LIMIT_FREQUENCY] = settings.limit.frequency.name
         prefs[KEY_MONITORING] = settings.monitoringEnabled

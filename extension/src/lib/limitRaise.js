@@ -7,6 +7,7 @@
 
 import { isHardcoreChangeAllowed } from './hardcoreLock.js';
 import { pickLimit, planLimitBoost, revertExpiredBoost } from './limitBoost.js';
+import { applyTaper } from './taper.js';
 
 export const LIMIT_RAISE_DELAY_MS = 10 * 60 * 1000;
 export const LIMIT_RAISE_LOG_CAPACITY = 30;
@@ -18,11 +19,16 @@ export function raiseReadyAt(request) {
 
 /**
  * 시간이 지나서 바뀌어야 하는 것들을 정리한 설정: 어제 올린 한도는 되돌리고, 10분이 지난 올리기는
- * 적용한다(그날만). 대기 중에 하드코어를 켰으면 올리기는 버린다. 바뀔 게 없으면 settings를 그대로
- * (같은 객체로) 돌려준다 — 호출자가 ===로 "바뀌었나"를 본다.
+ * 적용하고(그날만), 감량 목표의 이번 주 예정치로 내린다(lib/taper.js). 대기 중에 하드코어를 켰으면
+ * 올리기는 버린다. 바뀔 게 없으면 settings를 그대로(같은 객체로) 돌려준다 — 호출자가 ===로
+ * "바뀌었나"를 본다.
  */
 export function settleSettings(settings, today, nowMs) {
-  const current = revertExpiredBoost(settings, today);
+  // 감량 목표는 마지막에 — 되돌린 원래 한도·적용한 올리기 위에서 판정해야 한다.
+  return applyTaper(settleRaise(revertExpiredBoost(settings, today), today, nowMs), today);
+}
+
+function settleRaise(current, today, nowMs) {
   const request = current?.limit_raise_request;
   if (!request || nowMs < raiseReadyAt(request)) return current;
 

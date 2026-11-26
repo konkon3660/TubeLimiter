@@ -872,5 +872,26 @@
     "description": "$1: m:ss countdown."
   },
   "popup_raise_cancel": { "message": "Cancel" },
-  "popup_streak_missed_once": { "message": "One miss forgiven · keep today and the streak goes on" }
+  "popup_streak_missed_once": {
+    "message": "One miss forgiven · keep today and the streak goes on"
+  },
+  "options_section_taper": { "message": "📉 Gradual cut" },
+  "options_taper_hint": {
+    "message": "Set a target and a period, and the limit drops by the same step every Monday at 4 AM (same-every-day and weekly modes). It cannot be stopped in hardcore mode."
+  },
+  "options_taper_target_label": { "message": "Target limit (minutes)" },
+  "options_taper_weeks_label": { "message": "Period" },
+  "options_taper_weeks_4": { "message": "4 weeks" },
+  "options_taper_weeks_8": { "message": "8 weeks" },
+  "options_taper_weeks_12": { "message": "12 weeks" },
+  "options_taper_start": { "message": "Start cutting" },
+  "options_taper_stop": { "message": "Stop the gradual cut" },
+  "options_taper_cannot_start": {
+    "message": "The limit is already at or below the target, or the limit style is by weekday."
+  },
+  "options_taper_status": {
+    "message": "This week $1 min · next week $2 min · target $3 min",
+    "description": "$1/$2/$3: minutes (per day or per week, matching the limit style)."
+  },
+  "options_hardcore_violation_taper": { "message": "stopping or changing the gradual cut" }
 }

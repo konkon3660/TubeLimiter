@@ -1,6 +1,7 @@
 package com.tubelimiter.app.limit
 
 import com.tubelimiter.app.data.Settings
+import java.time.LocalDate
 
 /**
  * 한도를 올리는 건 **10분 뒤에** 적용된다. 이유를 한 줄 적어야 요청할 수 있고, 기다리는 동안 언제든
@@ -68,11 +69,17 @@ fun planSettingsEdit(
 
 /**
  * 시간이 지나서 바뀌어야 하는 것들을 정리한 설정: 어제 올린 한도는 되돌리고, 10분이 지난 올리기는
- * 적용한다(그날만). 대기 중에 하드코어를 켰으면 올리기는 버린다. 바뀔 게 없으면 [stored] 그대로다.
+ * 적용하고(그날만), 감량 목표의 이번 주 예정치로 내린다([applyTaper]). 대기 중에 하드코어를 켰으면
+ * 올리기는 버린다. 바뀔 게 없으면 [stored] 그대로다.
  * 감시 서비스가 매 틱 이걸로 판정하고, 달라졌으면 저장한다.
  */
 fun settleSettings(stored: Settings, todayKey: String, nowMillis: Long): Settings {
-    val current = stored.withExpiredBoostReverted(todayKey)
+    val settled = settleRaise(stored.withExpiredBoostReverted(todayKey), todayKey, nowMillis)
+    // 감량 목표의 이번 주 예정치는 마지막에 — 되돌린 원래 한도·적용한 올리기 위에서 판정해야 한다.
+    return runCatching { LocalDate.parse(todayKey) }.getOrNull()?.let { applyTaper(settled, it) } ?: settled
+}
+
+private fun settleRaise(current: Settings, todayKey: String, nowMillis: Long): Settings {
     val request = current.limitRaiseRequest ?: return current
     if (nowMillis < request.readyAtMillis) return current
 

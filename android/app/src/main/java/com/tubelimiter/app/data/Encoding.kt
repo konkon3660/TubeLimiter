@@ -5,6 +5,7 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitRaiseLogEntry
 import com.tubelimiter.app.limit.LimitRaiseRequest
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.TaperGoal
 
 /**
  * Tiny hand-rolled encodings for the few collections kept in DataStore.
@@ -94,6 +95,20 @@ fun decodeLimitRaiseLog(raw: String?): List<LimitRaiseLogEntry> {
         val at = entry.substringBefore(SCHEDULE_FIELD_SEPARATOR).toLongOrNull() ?: return@mapNotNull null
         LimitRaiseLogEntry(at, entry.substringAfter(SCHEDULE_FIELD_SEPARATOR, missingDelimiterValue = ""))
     }
+}
+
+fun encodeTaperGoal(goal: TaperGoal): String =
+    listOf(goal.frequency.name, goal.startMinutes, goal.targetMinutes, goal.weeks, goal.startWeek).joinToString("|")
+
+fun decodeTaperGoal(raw: String?): TaperGoal? {
+    val parts = raw?.split("|")?.takeIf { it.size == 5 } ?: return null
+    return TaperGoal(
+        frequency = LimitFrequency.entries.firstOrNull { it.name == parts[0] } ?: return null,
+        startMinutes = parts[1].toIntOrNull() ?: return null,
+        targetMinutes = parts[2].toIntOrNull() ?: return null,
+        weeks = parts[3].toIntOrNull() ?: return null,
+        startWeek = parts[4],
+    )
 }
 
 fun encodeStringSet(values: Set<String>): String = values.joinToString(",")

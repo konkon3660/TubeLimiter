@@ -51,6 +51,7 @@ enum class HardcoreViolation(
     WEEKLY_LIMIT("weekly_limit_ms"),
     SESSION_LIMIT("session_limit_minutes"),
     SESSION_WINDOW("session_window_minutes"),
+    TAPER("taper_goal"),
     EMERGENCY("emergency_config"),
     SCHEDULE("scheduled_blocks"),
 }
@@ -176,6 +177,10 @@ fun findHardcoreViolations(previous: Settings, next: Settings): List<HardcoreVio
         violations += HardcoreViolation.SESSION_LIMIT
     }
     if (next.sessionWindowMinutes < previous.sessionWindowMinutes) violations += HardcoreViolation.SESSION_WINDOW
+
+    // 감량 목표: 새로 거는 건 강화라 통과하고, 이미 걸린 목표를 지우거나 바꾸는 건 앞으로 내려갈 몫을
+    // 없애는 약화다.
+    if (previous.taperGoal != null && next.taperGoal != previous.taperGoal) violations += HardcoreViolation.TAPER
 
     return violations
 }
