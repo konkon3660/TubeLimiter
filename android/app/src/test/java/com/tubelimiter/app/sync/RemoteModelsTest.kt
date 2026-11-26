@@ -467,6 +467,27 @@ class RemoteModelsTest {
     }
 
     @Test
+    fun `a live row with no raise and a session limit decodes`() {
+        // 실제 서버 행 모양 그대로 — limit_boost_date·limit_base가 JSON null로 온다.
+        val remote = parse(
+            """
+            {
+              "daily_limit_ms": 7200000, "daily_limit_by_day": {}, "daily_limit_reset_frequency": "daily",
+              "weekly_limit_ms": 12600000, "limit_boost_date": null, "limit_base": null,
+              "session_window_minutes": 180, "session_limit_minutes": 30,
+              "emergency_config": {"dailyUses": 3, "resetFrequency": "daily"},
+              "alarm_interval_minutes": 0, "alarm_milestones_enabled": true, "hardcore_mode": true,
+              "hardcore_disable_requested_at": null, "scheduled_blocks": []
+            }
+            """.trimIndent(),
+        )
+        val settings = remote.toSettings(Settings())
+        assertEquals(30, settings.sessionLimitMinutes)
+        assertEquals(180, settings.sessionWindowMinutes)
+        assertNull(settings.limitBoostDate)
+    }
+
+    @Test
     fun `increment_daily_usage returns the use count alongside the millisecond totals`() {
         val decoded = json.decodeFromString<RemoteDailyUsageTotal>(
             """{"usage_ms":1800000,"shorts_ms":0,"emergency_ms":300000,"emergency_uses":2}""",
