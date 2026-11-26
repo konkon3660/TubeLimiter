@@ -20,6 +20,23 @@
         font-size: 0.82em;
         line-height: 1.45;
       }
+      /* Chrome 팝업은 600px을 넘으면 스크롤바가 생겨 폭이 출렁인다. 길이는 접히는 동기화 패널로
+       줄이고, 그래도 넘칠 때(패널을 펼친 경우 등)는 휠 스크롤만 남기고 막대는 숨긴다. */
+      html,
+      body {
+        scrollbar-width: none;
+      }
+      html::-webkit-scrollbar,
+      body::-webkit-scrollbar {
+        display: none;
+      }
+      #usageSyncPanel summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      #usageSyncPanel[open] summary {
+        margin-bottom: 10px;
+      }
     </style>
   </head>
   <body>
@@ -92,8 +109,9 @@
           data-i18n="popup_limit_boosted"
         ></p>
 
-        <div id="usageSyncPanel" class="control-section" style="margin-top: 12px">
-          <h4 data-i18n="usage_sync_title"></h4>
+        <!-- 진단용이라 기본은 접어 둔다 — 펼쳐 두면 팝업이 600px을 넘어 스크롤바가 생긴다. -->
+        <details id="usageSyncPanel" class="control-section" style="margin-top: 12px">
+          <summary data-i18n="usage_sync_title"></summary>
           <div class="stat-row">
             <span data-i18n="usage_sync_local"></span><strong data-usage-local>—</strong>
           </div>
@@ -109,7 +127,7 @@
           <p class="input-hint" data-i18n="usage_sync_note"></p>
           <button class="btn-secondary" data-usage-sync-now data-i18n="usage_sync_now"></button>
           <p class="input-hint" role="status" data-usage-sync-notice></p>
-        </div>
+        </details>
         <div class="status-badges">
           <div class="badge-row">
             <span class="badge-label" data-i18n="popup_badge_tracking_label"></span>
