@@ -15,6 +15,11 @@
 
     <queries>
         <package android:name="com.google.android.youtube" />
+        <!-- 감시할 다른 앱을 고르는 목록(설정 > 감시 대상). 런처에 보이는 앱만 읽는다. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

@@ -45,6 +45,7 @@ private val KEY_HARDCORE_DISABLE_AT = longPreferencesKey("hardcore_disable_reque
 private val KEY_CHART_RANGE_DAYS = intPreferencesKey("chart_range_days")
 private val KEY_SCHEDULE_WINDOWS = stringPreferencesKey("scheduled_blocks")
 private val KEY_WATCH_MUSIC = booleanPreferencesKey("watch_youtube_music")
+private val KEY_EXTRA_WATCHED = stringPreferencesKey("extra_watched_packages")
 
 const val DEFAULT_EMERGENCY_ALLOWANCE = 3
 
@@ -89,6 +90,7 @@ internal val DEVICE_LOCAL_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_MONITORING,
     KEY_CHART_RANGE_DAYS,
     KEY_WATCH_MUSIC,
+    KEY_EXTRA_WATCHED,
 )
 
 /** Default and only presets for the dashboard chart's selectable date range. */
@@ -135,6 +137,8 @@ data class Settings(
      * ([replaceAll]에 없는 이유). 폰에는 뮤직 앱이 있고 PC에는 없는 식으로 갈리는 값이다.
      */
     val watchYouTubeMusic: Boolean = false,
+    /** 같은 한도로 감시할 다른 앱 패키지(이 기기만) — [com.tubelimiter.app.usage.isPickableApp]. */
+    val extraWatchedPackages: Set<String> = emptySet(),
 )
 
 class AppSettings(private val context: Context) {
@@ -169,6 +173,7 @@ class AppSettings(private val context: Context) {
         chartRangeDays = this[KEY_CHART_RANGE_DAYS] ?: DEFAULT_CHART_RANGE_DAYS,
         scheduleWindows = decodeScheduleWindows(this[KEY_SCHEDULE_WINDOWS]),
         watchYouTubeMusic = this[KEY_WATCH_MUSIC] ?: false,
+        extraWatchedPackages = decodeStringSet(this[KEY_EXTRA_WATCHED]),
     )
 
     /**
@@ -194,6 +199,9 @@ class AppSettings(private val context: Context) {
 
     /** 감시 대상에 YouTube Music을 넣을지. 기기별 값이라 동기화하지 않는다([Settings.watchYouTubeMusic]). */
     suspend fun setWatchYouTubeMusic(enabled: Boolean) = edit { it[KEY_WATCH_MUSIC] = enabled }
+
+    /** 같은 한도로 감시할 다른 앱. 기기별 값이라 동기화하지 않는다. */
+    suspend fun setExtraWatchedPackages(packages: Set<String>) = edit { it[KEY_EXTRA_WATCHED] = encodeStringSet(packages) }
 
     /** Applies a whole settings snapshot at once, used when the server hands one back. */
     suspend fun replaceAll(settings: Settings) = edit { prefs ->

@@ -269,7 +269,7 @@ class UsageMonitorService : Service() {
             val hit = runCatching {
                 changed(
                     reader.readTransitions(
-                        packages = watchedPackages(settingsStore.settings.first().watchYouTubeMusic),
+                        packages = settingsStore.settings.first().let { watchedPackages(it.watchYouTubeMusic, it.extraWatchedPackages) },
                         windowStart = checkedUntil - FOREGROUND_PROBE_OVERLAP_MILLIS,
                         windowEnd = now,
                     ),
@@ -303,7 +303,7 @@ class UsageMonitorService : Service() {
         val snapshot = reader.snapshot(
             // 유튜브 하나가 아니라 목록이다 — YouTube Music은 설정으로 켤 때만 들어온다
             // (com.tubelimiter.app.usage.watchedPackages 주석 참고).
-            packages = watchedPackages(settings.watchYouTubeMusic),
+            packages = watchedPackages(settings.watchYouTubeMusic, settings.extraWatchedPackages),
             windowStart = startOfEffectiveDayMillis(now),
             windowEnd = now,
         )

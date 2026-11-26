@@ -1,5 +1,7 @@
 package com.tubelimiter.app.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -17,14 +19,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +48,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.tubelimiter.app.R
 import com.tubelimiter.app.data.Settings
 import com.tubelimiter.app.diagnostics.DiagnosticEvent
@@ -90,6 +98,9 @@ import com.tubelimiter.app.ui.preview.S24Previews
 import com.tubelimiter.app.ui.theme.Sizes
 import com.tubelimiter.app.ui.theme.Spacing
 import com.tubelimiter.app.usage.formatDuration
+import com.tubelimiter.app.usage.isPickableApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val ALARM_INTERVAL_PRESETS = listOf(0, 10, 30, 60)
 private val EMERGENCY_ALLOWANCE_PRESETS = listOf(0, 1, 3, 5)
@@ -133,6 +144,8 @@ fun SettingsScreen(
     onAlarmMilestonesChange: (Boolean) -> Unit,
     /** YouTube Music을 감시 대상에 넣을지 (기본 꺼짐 — [com.tubelimiter.app.usage.watchedPackages]). */
     onWatchMusicChange: (Boolean) -> Unit,
+    /** 같은 한도로 감시할 다른 앱 목록을 통째로 바꾼다. */
+    onExtraAppsChange: (Set<String>) -> Unit,
     onHardcoreEnable: () -> Unit,
     onHardcoreDisableRequest: () -> Unit,
     onHardcoreDisableCancel: () -> Unit,
@@ -328,6 +341,7 @@ fun SettingsScreen(
                 checked = settings.watchYouTubeMusic,
                 onCheckedChange = onWatchMusicChange,
             )
+            WatchedAppsPicker(selected = settings.extraWatchedPackages, onChange = onExtraAppsChange)
             HelperText(stringResource(R.string.settings_watch_targets_browser))
         }
 
@@ -494,6 +508,83 @@ fun SettingsScreen(
                 },
             )
         }
+    }
+}
+
+private data class LaunchableApp(val packageName: String, val label: String)
+
+/** 런처에 보이는 앱(이 앱·유튜브 계열 제외), 이름순. 패키지 매니저 조회라 IO에서 부른다. */
+private fun launchableApps(context: Context): List<LaunchableApp> {
+    val pm = context.packageManager
+    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return pm.queryIntentActivities(launcher, 0)
+        .map { LaunchableApp(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+        .filter { isPickableApp(it.packageName, context.packageName) }
+        .distinctBy { it.packageName }
+        .sortedBy { it.label.lowercase() }
+}
+
+/**
+ * 같은 한도로 감시할 다른 앱. 고른 앱은 이름으로 보여주고, "앱 고르기"를 누르면 설치된 앱 목록에서
+ * 체크한다. 목록은 대화상자를 열 때 한 번 읽는다.
+ */
+@Composable
+private fun WatchedAppsPicker(selected: Set<String>, onChange: (Set<String>) -> Unit) {
+    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    val apps by produceState(initialValue = emptyList<LaunchableApp>(), picking, selected) {
+        value = withContext(Dispatchers.IO) { launchableApps(context) }
+    }
+    val labels = apps.associate { it.packageName to it.label }
+
+    SubHeading(stringResource(R.string.settings_watch_apps))
+    HelperText(
+        if (selected.isEmpty()) {
+            stringResource(R.string.settings_watch_apps_none)
+        } else {
+            selected.map { labels[it] ?: it }.sorted().joinToString(", ")
+        },
+    )
+    OutlinedButton(onClick = { picking = true }, modifier = cardButtonModifier) {
+        Text(stringResource(R.string.settings_watch_apps_pick))
+    }
+
+    if (picking) {
+        var draft by remember(selected) { mutableStateOf(selected) }
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.settings_watch_apps)) },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(apps, key = { it.packageName }) { app ->
+                        val checked = app.packageName in draft
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = checked,
+                                    onValueChange = { on ->
+                                        draft = if (on) draft + app.packageName else draft - app.packageName
+                                    },
+                                ),
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Text(app.label, modifier = Modifier.padding(start = Spacing.sm))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    picking = false
+                    onChange(draft)
+                }) { Text(stringResource(R.string.settings_watch_apps_done)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.raise_reason_cancel)) }
+            },
+        )
     }
 }
 
@@ -1088,6 +1179,7 @@ private fun SettingsScreenPreview() {
             onAlarmIntervalChange = {},
             onAlarmMilestonesChange = {},
             onWatchMusicChange = {},
+            onExtraAppsChange = {},
             onHardcoreEnable = {},
             onHardcoreDisableRequest = {},
             onHardcoreDisableCancel = {},

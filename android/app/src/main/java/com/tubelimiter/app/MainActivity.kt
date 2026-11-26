@@ -272,7 +272,7 @@ fun AppRoot() {
                 usedMillis = withContext(Dispatchers.IO) {
                     reader.snapshot(
                         // 서비스와 **같은 목록**을 봐야 화면 숫자와 차단 판정이 갈라지지 않는다.
-                        packages = watchedPackages(settings.watchYouTubeMusic),
+                        packages = watchedPackages(settings.watchYouTubeMusic, settings.extraWatchedPackages),
                         windowStart = startOfEffectiveDayMillis(now),
                         windowEnd = now,
                     ).usedMillis
@@ -492,7 +492,7 @@ fun AppRoot() {
                                     val now = System.currentTimeMillis()
                                     val local = withContext(Dispatchers.IO) {
                                         reader.snapshot(
-                                            packages = watchedPackages(settings.watchYouTubeMusic),
+                                            packages = watchedPackages(settings.watchYouTubeMusic, settings.extraWatchedPackages),
                                             windowStart = startOfEffectiveDayMillis(now),
                                             windowEnd = now,
                                         ).usedMillis
@@ -693,6 +693,12 @@ fun AppRoot() {
                     onAlarmMilestonesChange = { enabled -> editSettings { it.copy(alarmMilestonesEnabled = enabled) } },
                     // 감시 대상 목록은 이 기기만의 값이라 서버로 밀지 않는다(Settings.watchYouTubeMusic 주석).
                     onWatchMusicChange = { scope.launch { settingsStore.setWatchYouTubeMusic(it) } },
+                    // 하드코어 중에는 넣기만 된다 — 빼는 건 그 앱의 시간을 한도에서 풀어 주는 약화다.
+                    onExtraAppsChange = { picked ->
+                        val next = if (settings.hardcoreMode) picked + settings.extraWatchedPackages else picked
+                        if (next != picked) Toast.makeText(context, R.string.settings_watch_apps_locked, Toast.LENGTH_LONG).show()
+                        scope.launch { settingsStore.setExtraWatchedPackages(next) }
+                    },
                     // 하드코어 켜기와 해제 **요청**은 관문이 막지 않는다 — 해제는 1시간 쿨다운이라는
                     // 별개 관문이 담당하고, 여기서 또 막으면 요청 자체를 저장할 수 없다.
                     onHardcoreEnable = {

@@ -212,6 +212,11 @@
     <string name="settings_limit_mode_weekly">주간</string>
     <string name="settings_weekly_limit">주간 한도</string>
     <string name="settings_limit_boost_hint">올리려면 이유를 적고 10분을 기다려야 해요. 올린 한도는 오늘만 적용되고 내일 새벽 4시에 원래대로 돌아가요. 내린 한도는 바로, 계속 유지돼요.</string>
+    <string name="settings_watch_apps">같은 한도로 감시할 다른 앱</string>
+    <string name="settings_watch_apps_none">없음 · 유튜브를 막으면 옮겨 가는 앱이 있다면 넣어 두세요. 그 앱 시간도 같은 한도에서 깎이고, 다 쓰면 그 앱도 막혀요.</string>
+    <string name="settings_watch_apps_pick">앱 고르기</string>
+    <string name="settings_watch_apps_done">저장</string>
+    <string name="settings_watch_apps_locked">하드코어 중에는 감시 앱을 뺄 수 없어요. 넣기만 됐어요.</string>
     <string name="settings_taper">점진적 감량</string>
     <string name="settings_taper_intro">목표와 기간을 정하면 매주 월요일 새벽 4시마다 같은 양씩 한도가 내려가요. 한 번에 확 줄이는 것보다 오래 갑니다.</string>
     <string name="settings_taper_target">목표 한도(분)</string>

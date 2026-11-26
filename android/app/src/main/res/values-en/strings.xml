@@ -200,6 +200,11 @@
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
     <string name="settings_limit_boost_hint">Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays.</string>
+    <string name="settings_watch_apps">Other apps under the same limit</string>
+    <string name="settings_watch_apps_none">None · if you drift to another app when YouTube is blocked, add it. Its time comes out of the same limit, and it gets blocked too.</string>
+    <string name="settings_watch_apps_pick">Pick apps</string>
+    <string name="settings_watch_apps_done">Save</string>
+    <string name="settings_watch_apps_locked">Apps can\'t be removed in hardcore mode. Only the additions were saved.</string>
     <string name="settings_taper">Gradual cut</string>
     <string name="settings_taper_intro">Set a target and a period, and the limit drops by the same step every Monday at 4 AM. It lasts longer than cutting all at once.</string>
     <string name="settings_taper_target">Target limit (minutes)</string>

@@ -36,5 +36,13 @@ val ALWAYS_WATCHED_PACKAGES: List<String> = listOf(YOUTUBE_PACKAGE, YOUTUBE_KIDS
  * 맞춘다 — 켜고 싶은 사람만 설정에서 켠다(`settings_watch_music`). 두 클라이언트가 같은 계정에서
  * 서로 다른 기본값을 쓰면 "폰에서만 한도가 빨리 닳는다"가 되므로, 이건 취향이 아니라 계약이다.
  */
-fun watchedPackages(includeMusic: Boolean): List<String> =
-    if (includeMusic) ALWAYS_WATCHED_PACKAGES + YOUTUBE_MUSIC_PACKAGE else ALWAYS_WATCHED_PACKAGES
+fun watchedPackages(includeMusic: Boolean, extra: Set<String> = emptySet()): List<String> =
+    ((if (includeMusic) ALWAYS_WATCHED_PACKAGES + YOUTUBE_MUSIC_PACKAGE else ALWAYS_WATCHED_PACKAGES) + extra).distinct()
+
+/**
+ * 사용자가 고른 다른 앱도 같은 한도에 합산한다 — 유튜브를 막으면 다른 앱으로 옮겨 가는 "풍선 효과"
+ * 대응이다. 일일·주간·연속 시청 한도를 유튜브와 나눠 쓰고, 차단 화면도 그 앱 위에 뜬다. 이 기기만의
+ * 목록이다(확장에는 앱 개념이 없다).
+ */
+fun isPickableApp(packageName: String, ownPackage: String): Boolean =
+    packageName != ownPackage && packageName !in ALWAYS_WATCHED_PACKAGES && packageName != YOUTUBE_MUSIC_PACKAGE

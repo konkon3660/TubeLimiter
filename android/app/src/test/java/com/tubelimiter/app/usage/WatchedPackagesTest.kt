@@ -49,4 +49,17 @@ class WatchedPackagesTest {
         watchedPackages(includeMusic = true)
         assertEquals(before, ALWAYS_WATCHED_PACKAGES)
     }
+
+    @Test
+    fun `picked apps join the same list once`() {
+        val picked = setOf("com.example.webtoon", YOUTUBE_PACKAGE)
+        assertEquals(
+            ALWAYS_WATCHED_PACKAGES + "com.example.webtoon",
+            watchedPackages(includeMusic = false, extra = picked),
+        )
+        // 유튜브 계열과 이 앱은 고를 목록에 안 나온다(이미 감시하거나, 막으면 안 되는 앱).
+        assertFalse(isPickableApp(YOUTUBE_MUSIC_PACKAGE, "com.tubelimiter.app"))
+        assertFalse(isPickableApp("com.tubelimiter.app", "com.tubelimiter.app"))
+        assertTrue(isPickableApp("com.example.webtoon", "com.tubelimiter.app"))
+    }
 }
