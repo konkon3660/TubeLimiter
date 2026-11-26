@@ -106,6 +106,9 @@ private val KEY_SCHEDULE_BLOCK_WAS_ACTIVE = booleanPreferencesKey("schedule_bloc
 /** Date the "10 minutes until a scheduled block starts" nudge was last sent, for once-per-day dedupe. */
 private val KEY_SCHEDULE_START_NOTIFIED_DATE = stringPreferencesKey("schedule_start_notified_date")
 
+/** 주간 리포트를 마지막으로 띄운 주의 월요일(그 주가 시작될 때 앞 주를 정리했다는 표시). */
+private val KEY_WEEKLY_REPORT_WEEK = stringPreferencesKey("weekly_report_week")
+
 /** 동기화/인증 실패 링버퍼와 마지막 성공 시각. 성공은 시각만 덮어쓰고 이벤트를 쌓지 않는다 —
  * 30초마다 성공하는 동기화를 전부 남기면 버퍼가 노이즈로 차서 정작 실패가 밀려난다.
  * 포맷은 [com.tubelimiter.app.diagnostics.encodeDiagnosticEvents] 참고. */
@@ -249,6 +252,7 @@ internal val ACCOUNT_PRESERVED_STATE_KEYS: List<Preferences.Key<*>> = listOf(
     KEY_ALARM_MILESTONES_DONE,
     KEY_SCHEDULE_BLOCK_WAS_ACTIVE,
     KEY_SCHEDULE_START_NOTIFIED_DATE,
+    KEY_WEEKLY_REPORT_WEEK,
 
     // 감시 서비스의 심박. 계정이 아니라 이 기기의 감시가 언제 돌았는지이고, 지우면 그 순간
     // 경고 판정의 기준점이 사라진다.
@@ -304,6 +308,7 @@ data class RuntimeState(
     val dailyUsageEmergencyUsesSynced: Int = 0,
     val scheduleBlockWasActive: Boolean = false,
     val scheduleStartNotifiedDate: String? = null,
+    val weeklyReportWeek: String? = null,
     /** 최근 동기화·인증 실패, 최신순. 민감정보는 담기지 않는다(diagnostics/SyncDiagnostics.kt 참고). */
     val diagnosticEvents: List<DiagnosticEvent> = emptyList(),
     /** 마지막으로 서버 왕복이 성공한 시각. 한 번도 없으면 null. */
@@ -415,6 +420,7 @@ class AppState(private val context: Context) {
         dailyUsageEmergencyUsesSynced = this[KEY_DAILY_USAGE_EMERGENCY_USES_SYNCED] ?: 0,
         scheduleBlockWasActive = this[KEY_SCHEDULE_BLOCK_WAS_ACTIVE] ?: false,
         scheduleStartNotifiedDate = this[KEY_SCHEDULE_START_NOTIFIED_DATE],
+        weeklyReportWeek = this[KEY_WEEKLY_REPORT_WEEK],
         diagnosticEvents = decodeDiagnosticEvents(this[KEY_DIAGNOSTIC_EVENTS]),
         lastSyncSuccessAtMillis = this[KEY_LAST_SYNC_SUCCESS_AT],
         lastUsageSyncSuccessAtMillis = this[KEY_LAST_USAGE_SYNC_SUCCESS_AT],
@@ -720,6 +726,8 @@ class AppState(private val context: Context) {
     suspend fun setScheduleBlockWasActive(active: Boolean) = edit { it[KEY_SCHEDULE_BLOCK_WAS_ACTIVE] = active }
 
     suspend fun setScheduleStartNotifiedDate(dateKey: String) = edit { it[KEY_SCHEDULE_START_NOTIFIED_DATE] = dateKey }
+
+    suspend fun setWeeklyReportWeek(weekStart: String) = edit { it[KEY_WEEKLY_REPORT_WEEK] = weekStart }
 
     /**
      * 이 기기의 로컬 데이터 주인을 적어둔다. 계정 전환 판정의 기준점이라 로그인이 확인된

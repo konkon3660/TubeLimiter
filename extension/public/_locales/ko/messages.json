@@ -968,5 +968,25 @@
   "device_warning_not_monitoring": {
     "message": "$1: 감시가 꺼져 있어요",
     "description": "$1: device name."
+  },
+  "weekly_report_total": {
+    "message": "지난주 $1 봤어요($2)",
+    "description": "$1: duration, $2: change vs. the week before."
+  },
+  "weekly_report_first": { "message": "첫 주간 리포트" },
+  "weekly_report_down": { "message": "전주보다 $1 줄었어요", "description": "$1: duration." },
+  "weekly_report_up": { "message": "전주보다 $1 늘었어요", "description": "$1: duration." },
+  "weekly_report_same": { "message": "전주와 같아요" },
+  "weekly_report_peak": {
+    "message": "가장 많이 본 날 $1 $2",
+    "description": "$1: weekday name, $2: duration."
+  },
+  "weekly_report_raises_one": {
+    "message": "한도 올리기 $1번: $2",
+    "description": "$1: count, $2: reasons."
+  },
+  "weekly_report_raises_other": {
+    "message": "한도 올리기 $1번: $2",
+    "description": "$1: count, $2: reasons."
   }
 }

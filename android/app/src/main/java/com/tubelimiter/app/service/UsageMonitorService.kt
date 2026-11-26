@@ -41,8 +41,10 @@ import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.LimitHistoryEntry
 import com.tubelimiter.app.limit.LimitProgress
 import com.tubelimiter.app.limit.ScheduleWindow
+import com.tubelimiter.app.limit.WeeklyReport
 import com.tubelimiter.app.limit.advanceSessionWindow
 import com.tubelimiter.app.limit.blockReason
+import com.tubelimiter.app.limit.buildWeeklyReport
 import com.tubelimiter.app.limit.computeLimitMillis
 import com.tubelimiter.app.limit.effectiveEmergencyRemaining
 import com.tubelimiter.app.limit.emergencyBucketDateKeys
@@ -69,11 +71,13 @@ import com.tubelimiter.app.permission.requiredPermissions
 import com.tubelimiter.app.sync.DEVICE_REPORT_INTERVAL_MILLIS
 import com.tubelimiter.app.sync.SyncRepository
 import com.tubelimiter.app.sync.combinedUsedMillis
+import com.tubelimiter.app.sync.mergeMillisByDate
 import com.tubelimiter.app.sync.otherDeviceEmergencyUses
 import com.tubelimiter.app.usage.UsageStatsReader
 import com.tubelimiter.app.usage.UsageTransition
 import com.tubelimiter.app.usage.allLeftForeground
 import com.tubelimiter.app.usage.anyCameToForeground
+import com.tubelimiter.app.usage.dayIndex
 import com.tubelimiter.app.usage.effectiveDate
 import com.tubelimiter.app.usage.formatDuration
 import com.tubelimiter.app.usage.hourOfDay
@@ -426,6 +430,7 @@ class UsageMonitorService : Service() {
                     refreshSettingsFromServer(now)
                     refreshDailyUsageSync(now, today, todayKey, localUsedMillis, settingsStore.settings.first())
                     reportDeviceIfDue(now, settingsStore.settings.first())
+                    sendWeeklyReportIfDue(today)
                 }.onFailure { Log.e(TAG, "Server sync failed", it) }
             }
         }
@@ -556,6 +561,46 @@ class UsageMonitorService : Service() {
             syncedTodayUses = localUsesToday,
         )
         stateStore.recordEmergencyUsesFromOtherDevices(emergencyResetKey(frequency, today), otherDevices)
+    }
+
+    /**
+     * 새 주의 첫 확인 때 지난주 리포트를 띄운다(limit/WeeklyReport.kt). 다른 기기 몫까지 보려고 서버
+     * 기록을 합치고, 못 읽으면 이 기기 기록만으로 낸다 — 주에 한 번뿐이라 기다릴 이유가 없다.
+     */
+    private suspend fun sendWeeklyReportIfDue(today: LocalDate) {
+        val thisWeek = weekStartDate(today)
+        val state = stateStore.state.first()
+        if (state.weeklyReportWeek == thisWeek.toString()) return
+        val rows = sync.fetchDailyUsageSince(thisWeek.minusWeeks(2).toString()).orEmpty()
+        val usage = mergeMillisByDate(state.usageHistory, rows) { it.usageMs }
+        val report = buildWeeklyReport(usage, settingsStore.settings.first().limitRaiseLog, today)
+        stateStore.setWeeklyReportWeek(thisWeek.toString())
+        if (report != null) nudge(weeklyReportText(report))
+    }
+
+    private fun weeklyReportText(report: WeeklyReport): String {
+        val diff = report.totalMillis - report.previousTotalMillis
+        val change = when {
+            report.previousTotalMillis == 0L -> getString(R.string.weekly_report_first)
+            diff < 0 -> getString(R.string.weekly_report_down, formatDuration(this, -diff))
+            diff > 0 -> getString(R.string.weekly_report_up, formatDuration(this, diff))
+            else -> getString(R.string.weekly_report_same)
+        }
+        val parts = mutableListOf(getString(R.string.weekly_report_total, formatDuration(this, report.totalMillis), change))
+        report.peakDate?.let { date ->
+            val day = resources.getStringArray(R.array.day_labels_short)[dayIndex(date)]
+            parts += getString(R.string.weekly_report_peak, day, formatDuration(this, report.peakMillis))
+        }
+        val raises = report.raiseReasons.size
+        if (raises > 0) {
+            parts += resources.getQuantityString(
+                R.plurals.weekly_report_raises,
+                raises,
+                raises,
+                report.raiseReasons.takeLast(2).joinToString(", "),
+            )
+        }
+        return parts.joinToString(" · ")
     }
 
     /** 5분마다 이 기기 상태를 올리고 다른 기기 상태를 받아 온다(sync/DeviceStatus.kt). */

@@ -913,5 +913,28 @@
   "device_warning_not_monitoring": {
     "message": "$1: monitoring is off",
     "description": "$1: device name."
+  },
+  "weekly_report_total": {
+    "message": "Last week you watched $1 ($2)",
+    "description": "$1: duration, $2: change vs. the week before."
+  },
+  "weekly_report_first": { "message": "first weekly report" },
+  "weekly_report_down": {
+    "message": "$1 less than the week before",
+    "description": "$1: duration."
+  },
+  "weekly_report_up": { "message": "$1 more than the week before", "description": "$1: duration." },
+  "weekly_report_same": { "message": "same as the week before" },
+  "weekly_report_peak": {
+    "message": "busiest day $1, $2",
+    "description": "$1: weekday name, $2: duration."
+  },
+  "weekly_report_raises_one": {
+    "message": "raised the limit $1 time: $2",
+    "description": "$1: count, $2: reasons."
+  },
+  "weekly_report_raises_other": {
+    "message": "raised the limit $1 times: $2",
+    "description": "$1: count, $2: reasons."
   }
 }

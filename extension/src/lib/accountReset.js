@@ -138,6 +138,8 @@ export const ACCOUNT_DELETE_PRESERVED_KEYS = Object.freeze([
   'sessionWindow',
   // 이 브라우저의 기기 id(devices.device_id). 계정이 아니라 기기에서 온 값이다.
   'deviceId',
+  // 주간 리포트를 마지막으로 띄운 주. 이 브라우저의 알림 장부다.
+  'weeklyReportWeek',
   'shortsLimitBlocked',
 
   // 집중 모드(진행 중 · 지연 시작 대기 · 종료 요청)와 그 입력 폼 기억값

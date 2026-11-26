@@ -105,6 +105,16 @@
     <string name="home_ring_label">Until block</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
+    <string name="weekly_report_total">Last week you watched %1$s (%2$s)</string>
+    <string name="weekly_report_first">first weekly report</string>
+    <string name="weekly_report_down">%1$s less than the week before</string>
+    <string name="weekly_report_up">%1$s more than the week before</string>
+    <string name="weekly_report_same">same as the week before</string>
+    <string name="weekly_report_peak">busiest day %1$s, %2$s</string>
+    <plurals name="weekly_report_raises">
+        <item quantity="one">raised the limit %1$d time: %2$s</item>
+        <item quantity="other">raised the limit %1$d times: %2$s</item>
+    </plurals>
     <string name="device_kind_android">Phone (%1$s)</string>
     <string name="device_kind_extension">PC extension (%1$s)</string>
     <string name="device_warning_this_outdated">This app is older than on your other device · please update</string>

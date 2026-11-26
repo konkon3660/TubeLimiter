@@ -79,6 +79,7 @@ import {
 import { LIMIT_FIELDS } from '../lib/limitBoost.js';
 import { settleSettings } from '../lib/limitRaise.js';
 import { DEVICE_REPORT_INTERVAL_MS, FEATURE_LEVEL } from '../lib/deviceStatus.js';
+import { buildWeeklyReport } from '../lib/weeklyReport.js';
 
 const MAX_ELAPSED_MS = 10 * 60 * 1000; // 비정상적으로 큰 elapsed 값 방어
 const DEFAULT_DAILY_LIMIT_MS = 30 * 60 * 1000;
@@ -1499,6 +1500,72 @@ async function handleTick() {
   await syncUsageToSupabase();
   await checkUsageAndBlock();
   await checkAndResetEmergencyUses();
+  await sendWeeklyReportIfDue();
+}
+
+// 새 주의 첫 확인 때 지난주 리포트를 띄운다(lib/weeklyReport.js). 다른 기기 몫까지 보려고 서버 기록을
+// 합치고, 못 읽으면 이 브라우저 기록만으로 낸다 — 주에 한 번뿐이라 기다릴 이유가 없다.
+const WEEKDAY_KEYS = [
+  'weekday_sunday',
+  'weekday_monday',
+  'weekday_tuesday',
+  'weekday_wednesday',
+  'weekday_thursday',
+  'weekday_friday',
+  'weekday_saturday'
+];
+
+async function sendWeeklyReportIfDue() {
+  const today = getTodayDate();
+  const thisWeek = weekStartOf(today);
+  const { weeklyReportWeek, usage_history } = await getStorage([
+    'weeklyReportWeek',
+    'usage_history'
+  ]);
+  if (weeklyReportWeek === thisWeek) return;
+  let rows = [];
+  const user = await getActiveUser();
+  if (user) {
+    const { data } = await supabase
+      .from('daily_usage')
+      .select('date, usage_ms')
+      .eq('user_id', user.id)
+      .gte('date', addDaysToDate(thisWeek, -14));
+    rows = data || [];
+  }
+  const report = buildWeeklyReport(
+    mergeMillisByDate(usage_history, rows, 'usage_ms'),
+    settingsCache.limit_raise_log,
+    today
+  );
+  await setStorage({ weeklyReportWeek: thisWeek });
+  if (report) notify(`tube-limiter-weekly-${thisWeek}`, 'TubeLimiter', weeklyReportText(report));
+}
+
+function weeklyReportText(report) {
+  const minutes = (ms) => tCount('minutes', Math.round(ms / 60000));
+  const diff = report.totalMs - report.previousTotalMs;
+  const change =
+    report.previousTotalMs === 0
+      ? t('weekly_report_first')
+      : diff < 0
+        ? t('weekly_report_down', [minutes(-diff)])
+        : diff > 0
+          ? t('weekly_report_up', [minutes(diff)])
+          : t('weekly_report_same');
+  const parts = [t('weekly_report_total', [minutes(report.totalMs), change])];
+  if (report.peakDate) {
+    const day = new Date(`${report.peakDate}T00:00:00`).getDay();
+    parts.push(t('weekly_report_peak', [t(WEEKDAY_KEYS[day]), minutes(report.peakMs)]));
+  }
+  if (report.raiseReasons.length > 0) {
+    parts.push(
+      tCount('weekly_report_raises', report.raiseReasons.length, [
+        report.raiseReasons.slice(-2).join(', ')
+      ])
+    );
+  }
+  return parts.join(' · ');
 }
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
