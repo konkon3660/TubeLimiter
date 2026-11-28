@@ -136,9 +136,14 @@
     <string name="raise_reason_confirm">10분 뒤 올리기</string>
     <string name="raise_reason_cancel">그만두기</string>
     <string name="raise_queued_toast">10분 뒤에 한도가 올라가요. 홈에서 취소할 수 있어요.</string>
+    <string name="home_session_title">연속 시청</string>
+    <string name="home_session_value">%1$s / %2$s</string>
+    <string name="home_session_open_foot">%1$s에 리셋 · %2$s 더 볼 수 있어요</string>
+    <string name="home_session_blocked_foot">%1$s까지 막혀요</string>
+    <string name="home_session_idle_foot">보기 시작하면 %1$s 창이 열려요</string>
+    <string name="duration_input_placeholder">예: 2시간 30분, 2:30, 150</string>
+    <string name="duration_input_invalid">알아볼 수 없어요. 예: 2시간 30분, 2:30, 150</string>
     <string name="home_limit_boosted">오늘만 올린 한도예요 · 내일 새벽 4시에 원래대로 돌아가요</string>
-    <string name="home_session_open">연속 시청 %1$s / %2$s · %3$s에 리셋</string>
-    <string name="home_session_idle">연속 시청 제한 %2$s마다 %1$s</string>
     <string name="home_stat_emergency_left">긴급 시청 남음</string>
     <string name="home_badge_monitoring">감시</string>
     <string name="home_badge_monitoring_on">감시 중</string>
@@ -228,7 +233,7 @@
     <string name="settings_watch_apps_locked">하드코어 중에는 감시 앱을 뺄 수 없어요. 넣기만 됐어요.</string>
     <string name="settings_taper">점진적 감량</string>
     <string name="settings_taper_intro">목표와 기간을 정하면 매주 월요일 새벽 4시마다 같은 양씩 한도가 내려가요. 한 번에 확 줄이는 것보다 오래 갑니다.</string>
-    <string name="settings_taper_target">목표 한도(분)</string>
+    <string name="settings_taper_target">목표 한도</string>
     <string name="settings_taper_weeks">기간</string>
     <plurals name="settings_taper_weeks_value">
         <item quantity="other">%1$d주</item>
@@ -242,12 +247,12 @@
     <string name="settings_session_limit">한 번에 볼 수 있는 시간</string>
     <string name="settings_session_window">시간 창</string>
     <string name="settings_session_off">끔</string>
-    <string name="settings_minutes_entry_session">직접 입력(분, 0=끔)</string>
+    <string name="settings_minutes_entry_session">직접 입력(0=끔)</string>
     <string name="settings_weekly_limit_hint">월요일 새벽 4시부터 한 주 동안 쓸 총량이에요. 다른 기기에서 본 시간도 같이 셉니다.</string>
     <string name="settings_daily_limit">하루 한도</string>
     <string name="settings_by_day_limit">요일별 한도</string>
-    <string name="settings_minutes_entry_daily">직접 입력(분, 0=무제한)</string>
-    <string name="settings_minutes_entry_by_day">직접 입력(분, -1=무제한)</string>
+    <string name="settings_minutes_entry_daily">직접 입력(0=무제한)</string>
+    <string name="settings_minutes_entry_by_day">직접 입력(무제한, 0=그날 차단)</string>
     <string name="settings_emergency">긴급 시청</string>
     <string name="settings_emergency_intro">차단된 동안 5분만 예외로 열어줍니다.</string>
     <plurals name="settings_emergency_allowance">

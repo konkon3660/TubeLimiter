@@ -101,13 +101,12 @@ import com.tubelimiter.app.ui.DashboardScreen
 import com.tubelimiter.app.ui.HistorySource
 import com.tubelimiter.app.ui.HomeScreen
 import com.tubelimiter.app.ui.OnboardingScreen
+import com.tubelimiter.app.ui.SessionDisplay
 import com.tubelimiter.app.ui.SettingsScreen
 import com.tubelimiter.app.ui.components.CollapsingTopBar
 import com.tubelimiter.app.ui.theme.TubeLimiterTheme
 import com.tubelimiter.app.usage.UsageStatsReader
 import com.tubelimiter.app.usage.effectiveDate
-import com.tubelimiter.app.usage.formatClockTime
-import com.tubelimiter.app.usage.formatDuration
 import com.tubelimiter.app.usage.startOfEffectiveDayMillis
 import com.tubelimiter.app.usage.watchedPackages
 import kotlinx.coroutines.Dispatchers
@@ -397,29 +396,21 @@ fun AppRoot() {
     ).blockReason()
     val progress = limitProgress(settings.limit, today, effectiveUsedMillis, state.usageByDate())
 
-    // 한도 카드 아래 한 줄씩: 오늘만 올린 한도, 연속 시청 창.
+    // 한도 카드 아래 덧붙이는 줄: 오늘만 올린 한도.
     val limitNotes = buildList {
         if (settings.limitBoostDate == todayKey) add(context.getString(R.string.home_limit_boosted))
-        if (settings.sessionLimitMinutes > 0) {
-            val sessionLimit = formatDuration(context, minutesToMillis(settings.sessionLimitMinutes))
-            val window = state.sessionWindow?.takeIf { nowMillis < it.endMillis(settings.sessionWindowMinutes) }
-            add(
-                if (window == null) {
-                    context.getString(
-                        R.string.home_session_idle,
-                        sessionLimit,
-                        formatDuration(context, minutesToMillis(settings.sessionWindowMinutes)),
-                    )
-                } else {
-                    context.getString(
-                        R.string.home_session_open,
-                        formatDuration(context, window.usedMillis),
-                        sessionLimit,
-                        formatClockTime(window.endMillis(settings.sessionWindowMinutes)),
-                    )
-                },
-            )
-        }
+    }
+    // 연속 시청 막대. 켜져 있을 때만, 창이 닫혀 있으면 0으로.
+    val session = if (settings.sessionLimitMinutes > 0) {
+        val window = state.sessionWindow?.takeIf { nowMillis < it.endMillis(settings.sessionWindowMinutes) }
+        SessionDisplay(
+            usedMillis = window?.usedMillis ?: 0L,
+            limitMillis = minutesToMillis(settings.sessionLimitMinutes),
+            windowMillis = minutesToMillis(settings.sessionWindowMinutes),
+            endsAtMillis = window?.endMillis(settings.sessionWindowMinutes),
+        )
+    } else {
+        null
     }
 
     // One title bar shared by the three tabs. A tab switch re-expands it, so a new tab never
@@ -511,6 +502,7 @@ fun AppRoot() {
                     },
                     limitMillis = progress.limitMillis,
                     limitNotes = limitNotes,
+                    session = session,
                     raiseReadyAtMillis = settings.limitRaiseRequest?.readyAtMillis,
                     deviceWarnings = deviceWarnings(state.otherDevices, FEATURE_LEVEL, nowMillis).map { warning ->
                         deviceWarningText(context, warning)

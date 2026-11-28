@@ -1,18 +1,15 @@
 import { getStorage, setStorage } from '../lib/storage.js';
 import { getTodayDate, getWeekStartDate, getMonthStartDate } from '../lib/time.js';
-import { supabase, getCurrentUser } from '../lib/supabaseClient.js';
-import { getLevelProgress } from '../lib/gamification.js';
+import { getCurrentUser } from '../lib/supabaseClient.js';
 import { computeShortsLimit, limitProgress } from '../lib/limits.js';
 import { mergeMillisByDate } from '../lib/historyMerge.js';
 import { combinedUsedMillis, remainingEmergencyUses } from '../lib/usageMerge.js';
 import { emergencyResetDate, DEFAULT_EMERGENCY_USES } from '../lib/dateRollover.js';
-import { resolveFocusStopTime } from '../lib/focusMode.js';
 import { EMERGENCY_GRANT_COOLDOWN_MS } from '../lib/emergency.js';
 import { isScheduleActive } from '../lib/schedule.js';
 import { staleSyncWarning, StaleSyncReason } from '../lib/syncDiagnostics.js';
 import { readDiagnostics } from '../lib/diagnosticsStore.js';
-import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
-import { setupUsageSyncPanel } from '../lib/usageSyncView.js';
+import { applyI18n, formatDuration, t, tCount } from '../lib/i18n.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES, sessionWindowEnd } from '../lib/sessionWindow.js';
 import { raiseReadyAt } from '../lib/limitRaise.js';
 import { deviceWarnings, FEATURE_LEVEL } from '../lib/deviceStatus.js';
@@ -52,7 +49,6 @@ document.getElementById('cancelRaiseButton').addEventListener('click', async () 
 // HTML의 고정 문구부터 채우고 시작한다. 아래 렌더가 같은 엘리먼트를 다시 덮어쓰는 곳도 있지만,
 // 그 전에 한 번 채워둬야 네트워크를 기다리는 동안 라벨이 비어 보이지 않는다.
 applyI18n();
-setupUsageSyncPanel(document.getElementById('usageSyncPanel'), () => renderLocal());
 
 const signedOutView = document.getElementById('signedOutView');
 const signedInView = document.getElementById('signedInView');
@@ -83,9 +79,6 @@ document.getElementById('optionsButton').addEventListener('click', () => {
 });
 
 const emergencyButton = document.getElementById('emergencyButton');
-const modeStatus = document.getElementById('modeStatus');
-let emergencyCountdownTimer = null;
-let focusCountdownTimer = null;
 
 emergencyButton.addEventListener('click', async () => {
   const res = await chrome.runtime.sendMessage({ action: 'requestEmergency' });
@@ -130,12 +123,11 @@ cancelFocusStopButton.addEventListener('click', async () => {
   renderLocal();
 });
 
-function formatMinutes(ms) {
-  if (!Number.isFinite(ms)) return t('common_unlimited');
-  return tCount('minutes', Math.floor(ms / 60000));
-}
+const formatMinutes = formatDuration;
 
+// 1시간이 넘게 남았으면 "500:00" 대신 "8시간 20분"으로 — 초 단위 카운트다운은 1시간 안에서만 읽힌다.
 function formatCountdown(ms) {
+  if (ms >= 60 * 60 * 1000) return formatDuration(ms);
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
@@ -148,64 +140,6 @@ function formatMinuteOfDay(minutes) {
   const h = Math.floor(normalized / 60);
   const m = normalized % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-// 뱃지 문구는 사용자가 입력한 라벨(예약 차단)까지 들어갈 수 있어 innerHTML로 끼워 넣지 않는다.
-function setBadge(container, badgeClass, text) {
-  const badge = document.createElement('span');
-  badge.className = `status-badge ${badgeClass}`;
-  badge.textContent = text;
-  container.replaceChildren(badge);
-}
-
-function stopEmergencyCountdown() {
-  if (emergencyCountdownTimer) {
-    clearInterval(emergencyCountdownTimer);
-    emergencyCountdownTimer = null;
-  }
-}
-
-// 집중 모드와 긴급 시청은 동시에 활성화될 일이 없어(긴급 시청은 차단 상태에서만 요청 가능하고
-// 요청 즉시 차단을 우회하므로) 하나의 뱃지로 표시한다.
-function startEmergencyCountdown(emergencyEndTime) {
-  stopEmergencyCountdown();
-  const tick = () => {
-    const remainingMs = emergencyEndTime - Date.now();
-    if (remainingMs <= 0) {
-      stopEmergencyCountdown();
-      renderLocal();
-      return;
-    }
-    setBadge(
-      modeStatus,
-      'status-active',
-      t('popup_mode_emergency', [formatCountdown(remainingMs)])
-    );
-  };
-  tick();
-  emergencyCountdownTimer = setInterval(tick, 1000);
-}
-
-function stopFocusCountdown() {
-  if (focusCountdownTimer) {
-    clearInterval(focusCountdownTimer);
-    focusCountdownTimer = null;
-  }
-}
-
-function startFocusCountdown(endTime, labelKey, badgeClass) {
-  stopFocusCountdown();
-  const tick = () => {
-    const remainingMs = endTime - Date.now();
-    if (remainingMs <= 0) {
-      stopFocusCountdown();
-      renderLocal();
-      return;
-    }
-    setBadge(modeStatus, badgeClass, t(labelKey, [formatCountdown(remainingMs)]));
-  };
-  tick();
-  focusCountdownTimer = setInterval(tick, 1000);
 }
 
 // 동기화 경고는 판정(lib/syncDiagnostics.js staleSyncWarning)이 사유만 돌려주고, 문구는 여기서
@@ -225,12 +159,8 @@ async function renderLocal() {
   // getTrackingStatus는 백그라운드의 트래킹을 그때그때 플러시시키는 부작용이 있다
   // (usage_history가 1분 알람에서만 기록되는 걸 팝업이 열려있는 동안엔 우회하기 위함).
   // storage를 읽기 전에 먼저 호출해야 방금 플러시된 최신 값을 바로 보여줄 수 있다.
-  let isTracking = false;
-  let isWhitelisted = false;
   try {
-    ({ isTracking, isWhitelisted = false } = await chrome.runtime.sendMessage({
-      action: 'getTrackingStatus'
-    }));
+    await chrome.runtime.sendMessage({ action: 'getTrackingStatus' });
   } catch (e) {
     console.error('[TubeLimiter] getTrackingStatus 실패:', e);
   }
@@ -309,22 +239,7 @@ async function renderLocal() {
   }
   document.getElementById('boostNote').style.display =
     settingsCache?.limit_boost_date === today ? '' : 'none';
-  // 연속 시청 창(이 브라우저 몫). 꺼져 있으면 줄 자체를 숨긴다.
-  const sessionLimitMs = (settingsCache?.session_limit_minutes || 0) * 60000;
-  document.getElementById('sessionRow').style.display = sessionLimitMs > 0 ? '' : 'none';
-  if (sessionLimitMs > 0) {
-    const windowMinutes = settingsCache?.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
-    const end = sessionWindow ? sessionWindowEnd(sessionWindow, windowMinutes) : 0;
-    const endAt = new Date(end);
-    document.getElementById('sessionUsage').textContent =
-      Date.now() < end
-        ? t('popup_session_open', [
-            formatMinutes(sessionWindow.usedMs),
-            formatMinutes(sessionLimitMs),
-            formatMinuteOfDay(endAt.getHours() * 60 + endAt.getMinutes())
-          ])
-        : t('popup_usage_of_limit', [formatMinutes(0), formatMinutes(sessionLimitMs)]);
-  }
+  renderSessionCard(settingsCache, sessionWindow);
   document.getElementById('untilBlock').textContent = Number.isFinite(remaining)
     ? formatCountdown(remaining)
     : t('common_unlimited');
@@ -384,7 +299,7 @@ async function renderLocal() {
 
   // 예약 차단: 옵션 페이지에서만 켜고 끌 수 있다 (의도적 - 팝업에 끄기 버튼을 안 두는 게
   // 진짜 커밋먼트 장치가 되는 핵심이라, 여기선 읽기 전용 상태 표시만 한다).
-  const { active: scheduleActive, window: scheduleWindow } = isScheduleActive(
+  const { active: scheduleActive } = isScheduleActive(
     new Date(),
     settingsCache?.scheduled_blocks || []
   );
@@ -401,13 +316,7 @@ async function renderLocal() {
   if (emergencyModeActive && emergencyEndTime > Date.now()) {
     emergencyButton.disabled = true;
     emergencyButton.textContent = t('popup_emergency_in_use');
-    // 지연 시작 대기 중이던 집중 모드 타이머가 살아있으면 두 인터벌이 같은 modeStatus를
-    // 1초마다 번갈아 덮어쓴다 - 긴급 카운트다운을 켜기 전에 반드시 먼저 끈다.
-    stopFocusCountdown();
-    startEmergencyCountdown(emergencyEndTime);
   } else {
-    stopEmergencyCountdown();
-
     // 집중 모드 중엔 긴급 시청으로 우회할 수 없으므로 버튼을 비활성화한다 (Fix 1).
     // 방금 긴급 시청을 썼다면 남용 방지용 15초 쿨다운이 끝날 때까지도 비활성화한다 (Fix 3).
     // 이 렌더 함수 자체가 1초마다 다시 불리므로(setInterval(renderLocal, 1000)) 별도 타이머 없이도
@@ -432,38 +341,7 @@ async function renderLocal() {
       emergencyButton.disabled = false;
       emergencyButton.textContent = t('action_request_emergency');
     }
-
-    if (focusStopPending) {
-      const stopAtMillis = resolveFocusStopTime(focusModeEndTime, focusStopRequestedAt);
-      startFocusCountdown(stopAtMillis, 'popup_mode_focus_stopping', 'status-warning');
-    } else if (focusActive) {
-      startFocusCountdown(focusModeEndTime, 'popup_mode_focus', 'status-active');
-    } else if (focusScheduled) {
-      startFocusCountdown(focusModeDelayEndTime, 'popup_mode_focus_pending', 'status-warning');
-    } else if (scheduleActive) {
-      // 집중 모드와 달리 카운트다운이 아니라 "몇 시까지"라 실시간 타이머(startFocusCountdown)는
-      // 필요 없다 - renderLocal 자체가 1초마다 다시 불리므로 자정을 넘겨도 자연히 갱신된다.
-      stopFocusCountdown();
-      // 라벨은 사용자가 옵션 페이지에서 직접 입력한 값이라 textContent로만 넣는다(setBadge).
-      const label = scheduleWindow?.label || t('popup_mode_scheduled_default_label');
-      setBadge(
-        modeStatus,
-        'status-active',
-        t('popup_mode_scheduled_until', [label, formatMinuteOfDay(scheduleWindow.endMinute)])
-      );
-    } else {
-      stopFocusCountdown();
-      setBadge(modeStatus, 'status-inactive', t('status_off'));
-    }
   }
-
-  // 화이트리스트 영상은 보고 있어도 안 깎인다. "대기 중"으로 두면 재생 중인데 왜 멈춰 있는지
-  // 알 수 없으므로 이유를 그대로 적는다.
-  setBadge(
-    document.getElementById('consumingStatus'),
-    isTracking ? 'status-active' : 'status-inactive',
-    t(isTracking ? 'status_counting' : isWhitelisted ? 'status_whitelisted' : 'status_idle')
-  );
 
   // 동기화가 며칠째 실패해도 지금까지는 화면에 아무 흔적이 없었다(백그라운드가 조용히 return한다).
   // 로그인 상태에서 마지막 성공이 24시간을 넘겼을 때만 한 줄로 알린다 — 판정은 순수 함수에
@@ -493,36 +371,6 @@ async function renderRemote() {
   signedOutView.style.display = 'none';
   signedInView.style.display = '';
 
-  const { settingsCache } = await getStorage(['settingsCache']);
-  const streakSection = document.getElementById('streakSection');
-  const hardcoreMode = !!settingsCache?.hardcore_mode;
-  streakSection.style.display = hardcoreMode ? '' : 'none';
-
-  if (hardcoreMode) {
-    const { data: streak } = await supabase
-      .from('streaks')
-      .select('*')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    const xp = streak?.xp || 0;
-    const { level, xpIntoLevel, xpForNextLevel } = getLevelProgress(xp);
-    const currentStreak = streak?.current_streak || 0;
-
-    document.getElementById('streakNumber').textContent = currentStreak;
-    // 봐준 실패가 걸려 있으면 "오늘 지키면 이어진다"를 알린다(lib/gamification.js nextStreakState).
-    document.getElementById('streakGrace').style.display = streak?.missed_once ? '' : 'none';
-    // "N일 연속 · 최고 M일"은 어순도 단복수도 언어마다 다르므로 조각을 잇지 않고 한 줄을 통째로
-    // 만든다. 단복수는 위에 큼직하게 뜨는 현재 연속 일수로 가르고($1은 최고 기록 쪽이다).
-    document.getElementById('streakCaption').textContent = t(
-      pluralMessageKey('popup_streak_caption', currentStreak),
-      [String(streak?.best_streak || 0)]
-    );
-    document.getElementById('levelNumber').textContent = level;
-    document.getElementById('xpLabel').textContent = `${xpIntoLevel}/${xpForNextLevel} XP`;
-    document.getElementById('xpBarFill').style.width =
-      `${Math.min(100, (xpIntoLevel / xpForNextLevel) * 100)}%`;
-  }
-
   await renderLocal();
 }
 
@@ -532,3 +380,34 @@ chrome.runtime.onMessage.addListener((request) => {
 
 renderRemote();
 setInterval(renderLocal, 1000);
+
+/**
+ * 연속 시청 카드: 창 안에서 본 시간 / 창 한도를 막대로, 아래에 언제 리셋되는지. 꺼져 있으면 숨긴다.
+ * 창 상태는 이 브라우저 몫이다(lib/sessionWindow.js).
+ */
+function renderSessionCard(settingsCache, sessionWindow) {
+  const limitMs = (settingsCache?.session_limit_minutes || 0) * 60000;
+  const card = document.getElementById('sessionCard');
+  card.style.display = limitMs > 0 ? '' : 'none';
+  if (limitMs <= 0) return;
+
+  const windowMinutes = settingsCache?.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
+  const end = sessionWindow ? sessionWindowEnd(sessionWindow, windowMinutes) : 0;
+  const open = Date.now() < end;
+  const usedMs = open ? sessionWindow.usedMs : 0;
+  const endAt = new Date(end);
+  const resetAt = formatMinuteOfDay(endAt.getHours() * 60 + endAt.getMinutes());
+
+  document.getElementById('sessionValue').textContent = t('popup_usage_of_limit', [
+    formatDuration(usedMs),
+    formatDuration(limitMs)
+  ]);
+  const fill = document.getElementById('sessionBarFill');
+  fill.style.width = `${Math.min(100, (usedMs / limitMs) * 100)}%`;
+  fill.classList.toggle('full', usedMs >= limitMs);
+  document.getElementById('sessionFoot').textContent = !open
+    ? t('popup_session_idle_foot', [formatDuration(windowMinutes * 60000)])
+    : usedMs >= limitMs
+      ? t('popup_session_blocked_foot', [resetAt])
+      : t('popup_session_open_foot', [resetAt, formatDuration(limitMs - usedMs)]);
+}

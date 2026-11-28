@@ -99,18 +99,6 @@
   "action_cancel": {
     "message": "Cancel"
   },
-  "status_idle": {
-    "message": "Idle"
-  },
-  "status_counting": {
-    "message": "Counting"
-  },
-  "status_whitelisted": {
-    "message": "Allowlisted · not counted"
-  },
-  "status_off": {
-    "message": "Off"
-  },
   "popup_signed_out_desc": {
     "message": "Sign in and your streak and XP stay in sync across devices."
   },
@@ -119,12 +107,6 @@
   },
   "popup_tab_controls": {
     "message": "⚙️ Controls"
-  },
-  "popup_streak_caption_one": {
-    "message": "day in a row · best $1"
-  },
-  "popup_streak_caption_other": {
-    "message": "days in a row · best $1"
   },
   "popup_until_block_label": {
     "message": "Until block"
@@ -147,12 +129,6 @@
   "popup_usage_of_limit": {
     "message": "$1 / $2"
   },
-  "popup_badge_tracking_label": {
-    "message": "Counting now"
-  },
-  "popup_badge_mode_label": {
-    "message": "Mode"
-  },
   "popup_section_emergency": {
     "message": "🚨 Emergency view"
   },
@@ -164,24 +140,6 @@
   },
   "popup_focus_duration_label": {
     "message": "Length (min):"
-  },
-  "popup_mode_emergency": {
-    "message": "Emergency view · $1"
-  },
-  "popup_mode_focus": {
-    "message": "Focus mode · $1"
-  },
-  "popup_mode_focus_stopping": {
-    "message": "Focus mode ending · $1"
-  },
-  "popup_mode_focus_pending": {
-    "message": "Focus mode starts in · $1"
-  },
-  "popup_mode_scheduled_default_label": {
-    "message": "Scheduled block"
-  },
-  "popup_mode_scheduled_until": {
-    "message": "$1 · until $2"
   },
   "popup_emergency_in_use": {
     "message": "Emergency view running"
@@ -265,13 +223,13 @@
     "message": "Weekly total"
   },
   "options_weekly_limit_label": {
-    "message": "Weekly limit (minutes, 0 = unlimited)"
+    "message": "Weekly limit (0 = unlimited)"
   },
   "options_weekly_limit_hint": {
     "message": "Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too."
   },
   "options_daily_limit_label": {
-    "message": "Daily limit (minutes, 0 = unlimited)"
+    "message": "Daily limit (0 = unlimited)"
   },
   "weekday_sunday": {
     "message": "Sunday"
@@ -295,10 +253,10 @@
     "message": "Saturday"
   },
   "options_by_day_hint": {
-    "message": "-1 = no limit on that day"
+    "message": "Type \"unlimited\" for no limit that day, or 0 to block the whole day"
   },
   "options_shorts_limit_label": {
-    "message": "Daily Shorts limit (minutes, 0 = no limit)"
+    "message": "Shorts daily limit (0 = no limit)"
   },
   "options_shorts_limit_hint": {
     "message": "Separate from the overall limit above. Once you pass it only Shorts pages are blocked; regular videos keep running on whatever is left of the overall limit. An emergency view unblocks it."
@@ -570,10 +528,10 @@
     "message": "days in a row keeping the $1 limit"
   },
   "dashboard_daily_limit_value": {
-    "message": "$1 min/day"
+    "message": "$1/day"
   },
   "dashboard_weekly_limit_value": {
-    "message": "$1 min/week"
+    "message": "$1/week"
   },
   "dashboard_best_record": {
     "message": "Best"
@@ -840,7 +798,7 @@
     "message": "Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays."
   },
   "options_section_session": { "message": "🔁 Session limit" },
-  "options_session_limit_label": { "message": "Watch time per window (minutes, 0 = off)" },
+  "options_session_limit_label": { "message": "Watch time per window (0 = off)" },
   "options_session_window_label": { "message": "Window" },
   "options_session_window_2h": { "message": "2 hours" },
   "options_session_window_3h": { "message": "3 hours" },
@@ -852,11 +810,6 @@
     "message": "raising or turning off the session limit"
   },
   "options_hardcore_violation_session_window": { "message": "shortening the session window" },
-  "popup_stat_session": { "message": "This session" },
-  "popup_session_open": {
-    "message": "$1 / $2 · resets $3",
-    "description": "$1: watched in this window, $2: window limit, $3: HH:mm when it resets."
-  },
   "popup_limit_boosted": { "message": "Raised for today only · back to normal at 4 AM" },
   "block_reason_session_limit": {
     "message": "You've used up this watch session, so YouTube is paused until the window ends."
@@ -872,14 +825,11 @@
     "description": "$1: m:ss countdown."
   },
   "popup_raise_cancel": { "message": "Cancel" },
-  "popup_streak_missed_once": {
-    "message": "One miss forgiven · keep today and the streak goes on"
-  },
   "options_section_taper": { "message": "📉 Gradual cut" },
   "options_taper_hint": {
     "message": "Set a target and a period, and the limit drops by the same step every Monday at 4 AM (same-every-day and weekly modes). It cannot be stopped in hardcore mode."
   },
-  "options_taper_target_label": { "message": "Target limit (minutes)" },
+  "options_taper_target_label": { "message": "Target limit" },
   "options_taper_weeks_label": { "message": "Period" },
   "options_taper_weeks_4": { "message": "4 weeks" },
   "options_taper_weeks_8": { "message": "8 weeks" },
@@ -890,7 +840,7 @@
     "message": "The limit is already at or below the target, or the limit style is by weekday."
   },
   "options_taper_status": {
-    "message": "This week $1 min · next week $2 min · target $3 min",
+    "message": "This week $1 · next week $2 · target $3",
     "description": "$1/$2/$3: minutes (per day or per week, matching the limit style)."
   },
   "options_hardcore_violation_taper": { "message": "stopping or changing the gradual cut" },
@@ -936,5 +886,26 @@
   "weekly_report_raises_other": {
     "message": "raised the limit $1 times: $2",
     "description": "$1: count, $2: reasons."
+  },
+  "duration_hours_minutes": { "message": "$1h $2m", "description": "$1: hours, $2: minutes." },
+  "duration_hours": { "message": "$1h", "description": "$1: hours." },
+  "duration_input_unlimited": { "message": "unlimited" },
+  "options_duration_placeholder": { "message": "e.g. 2h 30m, 2:30, 150" },
+  "options_duration_invalid": {
+    "message": "Could not read the time \"$1\" (try 2h 30m, 2:30 or 150)",
+    "description": "$1: what was typed."
+  },
+  "popup_session_title": { "message": "This session" },
+  "popup_session_open_foot": {
+    "message": "resets at $1 · $2 left",
+    "description": "$1: HH:mm, $2: duration left."
+  },
+  "popup_session_blocked_foot": {
+    "message": "blocked until $1",
+    "description": "$1: HH:mm when it reopens."
+  },
+  "popup_session_idle_foot": {
+    "message": "a $1 window opens when you start watching",
+    "description": "$1: window length."
   }
 }

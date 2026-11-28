@@ -30,12 +30,37 @@
       body::-webkit-scrollbar {
         display: none;
       }
-      #usageSyncPanel summary {
-        cursor: pointer;
+      .session-card {
+        margin: 10px 0 4px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--card-bg);
+      }
+      .session-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
         font-weight: 600;
       }
-      #usageSyncPanel[open] summary {
-        margin-bottom: 10px;
+      .session-bar {
+        height: 8px;
+        margin: 8px 0 6px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--light-gray);
+      }
+      .session-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--primary-color);
+        transition: width 0.3s ease;
+      }
+      .session-bar-fill.full {
+        background: var(--danger-color);
+      }
+      .session-foot {
+        font-size: 0.8em;
+        opacity: 0.75;
       }
     </style>
   </head>
@@ -62,27 +87,6 @@
         <!-- 다른 기기 상태 경고(옛 버전·응답 없음·감시 꺼짐). lib/deviceStatus.js가 판정한다. -->
         <div id="deviceWarnings"></div>
 
-        <div id="streakSection" style="display: none">
-          <div class="streak-hero">
-            <div class="streak-number" id="streakNumber">0</div>
-            <!-- "N일 연속 · 최고 M일"은 어순도 단복수도 언어마다 달라 한 줄을 통째로
-               popup.js가 채운다 (조각을 이어붙이면 영어에서 어순이 깨진다). -->
-            <div class="streak-caption" id="streakCaption"></div>
-          </div>
-          <div class="xp-bar-track">
-            <div class="xp-bar-fill" id="xpBarFill" style="width: 0%"></div>
-          </div>
-          <div
-            id="streakGrace"
-            class="streak-caption"
-            style="display: none; text-align: center"
-            data-i18n="popup_streak_missed_once"
-          ></div>
-          <div class="streak-caption" style="text-align: center; margin-top: 4px">
-            Lv.<span id="levelNumber">1</span> · <span id="xpLabel">0/100 XP</span>
-          </div>
-        </div>
-
         <div class="progress-section-center" style="margin-top: 12px">
           <div class="progress-circle-small" id="progressCircle">
             <div class="progress-content">
@@ -90,6 +94,16 @@
               <div class="progress-label" data-i18n="popup_until_block_label"></div>
             </div>
           </div>
+        </div>
+
+        <!-- 연속 시청 제한(lib/sessionWindow.js). 켜져 있을 때만 보인다 — 막대로 한눈에. -->
+        <div id="sessionCard" class="session-card" style="display: none">
+          <div class="session-head">
+            <span data-i18n="popup_session_title"></span>
+            <strong id="sessionValue">—</strong>
+          </div>
+          <div class="session-bar"><div class="session-bar-fill" id="sessionBarFill"></div></div>
+          <div class="session-foot" id="sessionFoot"></div>
         </div>
 
         <div class="quick-stats-grid">
@@ -104,10 +118,6 @@
           <div class="stat-row">
             <span class="stat-label" data-i18n="popup_stat_emergency_left"></span>
             <span class="stat-value" id="emergencyCount">—</span>
-          </div>
-          <div class="stat-row" id="sessionRow" style="display: none">
-            <span class="stat-label" data-i18n="popup_stat_session"></span>
-            <span class="stat-value" id="sessionUsage">—</span>
           </div>
         </div>
         <div id="raisePending" class="stat-row" style="display: none">
@@ -125,40 +135,6 @@
           style="display: none"
           data-i18n="popup_limit_boosted"
         ></p>
-
-        <!-- 진단용이라 기본은 접어 둔다 — 펼쳐 두면 팝업이 600px을 넘어 스크롤바가 생긴다. -->
-        <details id="usageSyncPanel" class="control-section" style="margin-top: 12px">
-          <summary data-i18n="usage_sync_title"></summary>
-          <div class="stat-row">
-            <span data-i18n="usage_sync_local"></span><strong data-usage-local>—</strong>
-          </div>
-          <div class="stat-row">
-            <span data-i18n="usage_sync_other_devices"></span><strong data-usage-other>—</strong>
-          </div>
-          <div class="stat-row">
-            <span data-i18n="usage_sync_pending"></span><strong data-usage-pending>—</strong>
-          </div>
-          <p class="input-hint">
-            <span data-i18n="usage_sync_last"></span> <span data-usage-last>—</span>
-          </p>
-          <p class="input-hint" data-i18n="usage_sync_note"></p>
-          <button class="btn-secondary" data-usage-sync-now data-i18n="usage_sync_now"></button>
-          <p class="input-hint" role="status" data-usage-sync-notice></p>
-        </details>
-        <div class="status-badges">
-          <div class="badge-row">
-            <span class="badge-label" data-i18n="popup_badge_tracking_label"></span>
-            <div id="consumingStatus">
-              <span class="status-badge status-inactive" data-i18n="status_idle"></span>
-            </div>
-          </div>
-          <div class="badge-row">
-            <span class="badge-label" data-i18n="popup_badge_mode_label"></span>
-            <div id="modeStatus">
-              <span class="status-badge status-inactive" data-i18n="status_off"></span>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div id="controls" class="tab-content">

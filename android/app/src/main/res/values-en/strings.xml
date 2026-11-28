@@ -130,9 +130,14 @@
     <string name="raise_reason_confirm">Raise in 10 min</string>
     <string name="raise_reason_cancel">Never mind</string>
     <string name="raise_queued_toast">The limit goes up in 10 minutes. You can cancel it on Home.</string>
+    <string name="home_session_title">This session</string>
+    <string name="home_session_value">%1$s / %2$s</string>
+    <string name="home_session_open_foot">resets at %1$s · %2$s left</string>
+    <string name="home_session_blocked_foot">blocked until %1$s</string>
+    <string name="home_session_idle_foot">a %1$s window opens when you start watching</string>
+    <string name="duration_input_placeholder">e.g. 2h 30m, 2:30, 150</string>
+    <string name="duration_input_invalid">Could not read that. Try 2h 30m, 2:30 or 150</string>
     <string name="home_limit_boosted">Raised for today only · back to normal at 4 AM</string>
-    <string name="home_session_open">This session %1$s of %2$s · resets at %3$s</string>
-    <string name="home_session_idle">Session limit: %1$s per %2$s</string>
     <string name="home_stat_emergency_left">Emergency passes left</string>
     <string name="home_badge_monitoring">Monitoring</string>
     <string name="home_badge_monitoring_on">On</string>
@@ -217,7 +222,7 @@
     <string name="settings_watch_apps_locked">Apps can\'t be removed in hardcore mode. Only the additions were saved.</string>
     <string name="settings_taper">Gradual cut</string>
     <string name="settings_taper_intro">Set a target and a period, and the limit drops by the same step every Monday at 4 AM. It lasts longer than cutting all at once.</string>
-    <string name="settings_taper_target">Target limit (minutes)</string>
+    <string name="settings_taper_target">Target limit</string>
     <string name="settings_taper_weeks">Period</string>
     <plurals name="settings_taper_weeks_value">
         <item quantity="one">%1$d week</item>
@@ -232,12 +237,12 @@
     <string name="settings_session_limit">Watch time per window</string>
     <string name="settings_session_window">Window</string>
     <string name="settings_session_off">Off</string>
-    <string name="settings_minutes_entry_session">Custom minutes (0 = off)</string>
+    <string name="settings_minutes_entry_session">Custom (0 = off)</string>
     <string name="settings_weekly_limit_hint">Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too.</string>
     <string name="settings_daily_limit">Daily limit</string>
     <string name="settings_by_day_limit">Limit per weekday</string>
-    <string name="settings_minutes_entry_daily">Custom minutes (0 = no limit)</string>
-    <string name="settings_minutes_entry_by_day">Custom minutes (-1 = no limit)</string>
+    <string name="settings_minutes_entry_daily">Custom (0 = no limit)</string>
+    <string name="settings_minutes_entry_by_day">Custom (unlimited, 0 = block the day)</string>
     <string name="settings_emergency">Emergency passes</string>
     <string name="settings_emergency_intro">Opens YouTube for five minutes while you\'re blocked.</string>
     <plurals name="settings_emergency_allowance">

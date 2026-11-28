@@ -35,7 +35,8 @@ import {
   whitelistEntryError,
   whitelistVideoId
 } from '../lib/whitelist.js';
-import { applyI18n, t, tCount } from '../lib/i18n.js';
+import { applyI18n, formatDuration, formatDurationInput, t, tCount } from '../lib/i18n.js';
+import { parseDurationMinutes } from '../lib/duration.js';
 import { addDaysToDate, getTodayDate } from '../lib/time.js';
 import { scheduledMinutes, startTaper } from '../lib/taper.js';
 import { revertExpiredBoost } from '../lib/limitBoost.js';
@@ -266,9 +267,9 @@ function renderTaper() {
   if (!goal) return;
   const today = getTodayDate();
   document.getElementById('taperStatus').textContent = t('options_taper_status', [
-    String(scheduledMinutes(goal, today)),
-    String(scheduledMinutes(goal, addDaysToDate(today, 7))),
-    String(goal.target_minutes)
+    formatDuration(scheduledMinutes(goal, today) * 60000),
+    formatDuration(scheduledMinutes(goal, addDaysToDate(today, 7)) * 60000),
+    formatDuration(goal.target_minutes * 60000)
   ]);
 }
 
@@ -276,7 +277,7 @@ document.getElementById('startTaperButton').addEventListener('click', async () =
   const notice = document.getElementById('taperNotice');
   const goal = startTaper(
     currentSettings,
-    Number(document.getElementById('taperTargetInput').value),
+    parseDurationMinutes(document.getElementById('taperTargetInput').value) ?? 0,
     Number(document.getElementById('taperWeeksSelect').value),
     getTodayDate()
   );
@@ -662,28 +663,31 @@ function fillForm(loaded) {
   showLimitMode(mode);
 
   // 컬럼이 생기기 전 행이면 undefined로 내려온다 — 0(한도 없음)이 아니라 기본값을 보여준다.
-  document.getElementById('weeklyLimitInput').value =
-    settings.weekly_limit_ms == null ? 210 : settings.weekly_limit_ms / 60000;
-  document.getElementById('sessionLimitInput').value = settings.session_limit_minutes ?? 0;
+  document.getElementById('weeklyLimitInput').value = formatDurationInput(
+    settings.weekly_limit_ms == null ? 210 : settings.weekly_limit_ms / 60000
+  );
+  document.getElementById('sessionLimitInput').value = formatDurationInput(
+    settings.session_limit_minutes ?? 0
+  );
   document.getElementById('sessionWindowSelect').value = String(
     settings.session_window_minutes ?? DEFAULT_SESSION_WINDOW_MINUTES
   );
 
-  document.getElementById('dailyLimitInput').value = settings.daily_limit_ms
-    ? settings.daily_limit_ms / 60000
-    : 0;
+  document.getElementById('dailyLimitInput').value = formatDurationInput(
+    (settings.daily_limit_ms || 0) / 60000
+  );
 
   document.querySelectorAll('.day-limit-row').forEach((row) => {
     const day = row.dataset.day;
     const val = settings.daily_limit_by_day?.[day];
-    row.querySelector('input').value = val === undefined ? 30 : val;
+    row.querySelector('input').value = formatDurationInput(val === undefined ? 30 : val, -1);
   });
 
   // 0 = 제한 없음 (schema.sql의 shorts_limit_ms 주석과 같은 컨벤션). 서버에 컬럼이 없던 시절의
   // 행이면 undefined로 내려오는데, 그것도 0(제한 없음)으로 보여주는 게 맞다.
-  document.getElementById('shortsLimitInput').value = settings.shorts_limit_ms
-    ? settings.shorts_limit_ms / 60000
-    : 0;
+  document.getElementById('shortsLimitInput').value = formatDurationInput(
+    (settings.shorts_limit_ms || 0) / 60000
+  );
 
   document.getElementById('alwaysBlockShortsToggle').checked = !!settings.always_block_shorts;
 
@@ -711,26 +715,48 @@ function fillForm(loaded) {
   renderTaper();
 }
 
+/**
+ * 시간 칸 하나를 분으로 읽는다(lib/duration.js). "무제한"은 그 칸의 한도 없음 값(unlimitedValue)으로,
+ * 못 알아보면 저장을 막는다 — 조용히 0으로 바꾸면 한도가 사라진다.
+ */
+function readDurationInput(input, unlimitedValue = 0) {
+  const minutes = parseDurationMinutes(input.value);
+  if (minutes === null) {
+    input.focus();
+    throw new Error(t('options_duration_invalid', [input.value]));
+  }
+  return minutes === -1 ? unlimitedValue : minutes;
+}
+
+const durationMinutes = (id, unlimitedValue = 0) =>
+  readDurationInput(document.getElementById(id), unlimitedValue);
+
+// 칸을 벗어나면 읽은 값을 "2시간 30분" 모양으로 다시 써서, 무엇으로 읽혔는지 바로 보이게 한다.
+document.querySelectorAll('.duration-input').forEach((input) => {
+  input.placeholder = t('options_duration_placeholder');
+  input.addEventListener('blur', () => {
+    const minutes = parseDurationMinutes(input.value);
+    if (minutes === null) return;
+    const byDay = input.closest('.day-limit-row');
+    input.value = formatDurationInput(minutes, byDay ? -1 : null);
+  });
+});
+
 function collectSettings() {
   const dailyLimitByDay = {};
   document.querySelectorAll('.day-limit-row').forEach((row) => {
-    dailyLimitByDay[row.dataset.day] = Number(row.querySelector('input').value);
+    dailyLimitByDay[row.dataset.day] = readDurationInput(row.querySelector('input'), -1);
   });
 
   return {
     daily_limit_reset_frequency: limitModeSelect.value,
-    weekly_limit_ms:
-      Math.max(0, Number(document.getElementById('weeklyLimitInput').value) || 0) * 60000,
-    session_limit_minutes: Math.max(
-      0,
-      Math.floor(Number(document.getElementById('sessionLimitInput').value) || 0)
-    ),
+    weekly_limit_ms: durationMinutes('weeklyLimitInput') * 60000,
+    session_limit_minutes: durationMinutes('sessionLimitInput'),
     session_window_minutes: Number(document.getElementById('sessionWindowSelect').value),
-    daily_limit_ms: Number(document.getElementById('dailyLimitInput').value) * 60000,
+    daily_limit_ms: durationMinutes('dailyLimitInput') * 60000,
     daily_limit_by_day: dailyLimitByDay,
     // 입력이 비어 있으면 Number('')가 NaN이라 bigint 컬럼 upsert가 통째로 실패한다 — 0(제한 없음)으로 접는다.
-    shorts_limit_ms:
-      Math.max(0, Number(document.getElementById('shortsLimitInput').value) || 0) * 60000,
+    shorts_limit_ms: durationMinutes('shortsLimitInput') * 60000,
     always_block_shorts: document.getElementById('alwaysBlockShortsToggle').checked,
     whitelist,
     emergency_config: {
@@ -746,8 +772,14 @@ function collectSettings() {
 document.getElementById('saveButton').addEventListener('click', async () => {
   if (accessState === ACCESS_STATE.signedOut) return;
 
-  const settings = collectSettings();
   const statusEl = document.getElementById('saveStatus');
+  let settings;
+  try {
+    settings = collectSettings();
+  } catch (e) {
+    statusEl.textContent = e.message;
+    return;
+  }
   statusEl.textContent = t('options_saving');
 
   // 하드코어 잠금은 입력 disabled가 아니라 **저장 직전 판정**이 최종 관문이다(온라인·오프라인

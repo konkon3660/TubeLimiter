@@ -70,7 +70,7 @@ import {
   queuePendingSettings,
   readPendingSettings
 } from '../lib/pendingSettingsStore.js';
-import { t, tCount } from '../lib/i18n.js';
+import { formatDuration, t, tCount } from '../lib/i18n.js';
 import {
   DEFAULT_SESSION_WINDOW_MINUTES,
   advanceSessionWindow,
@@ -1543,7 +1543,7 @@ async function sendWeeklyReportIfDue() {
 }
 
 function weeklyReportText(report) {
-  const minutes = (ms) => tCount('minutes', Math.round(ms / 60000));
+  const minutes = formatDuration;
   const diff = report.totalMs - report.previousTotalMs;
   const change =
     report.previousTotalMs === 0

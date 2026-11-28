@@ -35,6 +35,31 @@ export function tCount(baseKey, count, extraSubstitutions = []) {
   return t(pluralMessageKey(baseKey, count), [String(count), ...extraSubstitutions]);
 }
 
+/**
+ * 시간을 "N시간 M분"으로. 분 단위만 쓰면 "2000분"처럼 읽기 어렵다(안드로이드 formatDuration과 같은
+ * 모양). 무한대(한도 없음)는 "무제한".
+ */
+export function formatDuration(ms) {
+  if (!Number.isFinite(ms)) return t('common_unlimited');
+  const totalMinutes = Math.floor(Math.max(0, ms) / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0 && minutes > 0)
+    return t('duration_hours_minutes', [String(hours), String(minutes)]);
+  if (hours > 0) return t('duration_hours', [String(hours)]);
+  return tCount('minutes', minutes);
+}
+
+/**
+ * 시간 입력칸에 넣을 값(분 → 글). 0은 그대로 "0"(그 칸의 "한도 없음"·"끔"), unlimitedValue(요일별의
+ * -1)는 "무제한". lib/duration.js parseDurationMinutes가 이걸 다시 읽는다.
+ */
+export function formatDurationInput(minutes, unlimitedValue = null) {
+  if (minutes === unlimitedValue) return t('duration_input_unlimited');
+  if (!(minutes > 0)) return '0';
+  return formatDuration(minutes * 60000);
+}
+
 // 텍스트 말고 속성에 넣어야 하는 자리들. `data-i18n-empty`는 CSS의 `content: attr(data-empty)`
 // 로 흘러간다 — CSS에서는 chrome.i18n을 부를 수 없어서 비어 있는 목록의 안내 문구를 이렇게 넣는다.
 const ATTRIBUTE_TARGETS = [

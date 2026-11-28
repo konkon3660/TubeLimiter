@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.tubelimiter.app.R
 import com.tubelimiter.app.diagnostics.MonitorWarning
 import com.tubelimiter.app.diagnostics.SyncWarning
@@ -79,6 +80,7 @@ import com.tubelimiter.app.ui.preview.S24Previews
 import com.tubelimiter.app.ui.theme.AppTheme
 import com.tubelimiter.app.ui.theme.Sizes
 import com.tubelimiter.app.ui.theme.Spacing
+import com.tubelimiter.app.usage.formatClockTime
 import com.tubelimiter.app.usage.formatCountdown
 import com.tubelimiter.app.usage.formatDuration
 
@@ -96,8 +98,10 @@ fun HomeScreen(
     limitMillis: Long,
     /** 주간 한도 모드면 [usedMillis]/[limitMillis]가 이번 주 누적과 주간 한도다. */
     weekly: Boolean = false,
-    /** 한도 카드 아래 덧붙일 줄(오늘만 올린 한도, 연속 시청 창). */
+    /** 한도 카드 아래 덧붙일 줄(오늘만 올린 한도). */
     limitNotes: List<String> = emptyList(),
+    /** 연속 시청 제한이 켜져 있으면 막대로 보여줄 값. */
+    session: SessionDisplay? = null,
     /** 기다리는 중인 한도 올리기가 적용되는 시각. 없으면 null. */
     raiseReadyAtMillis: Long? = null,
     onCancelRaise: () -> Unit = {},
@@ -150,6 +154,7 @@ fun HomeScreen(
             limitMillis = limitMillis,
             weekly = weekly,
             limitNotes = limitNotes,
+            session = session,
             raiseReadyAtMillis = raiseReadyAtMillis,
             onCancelRaise = onCancelRaise,
             emergencyRemaining = emergencyRemaining,
@@ -286,6 +291,7 @@ private fun UsageHeroCard(
     limitMillis: Long,
     weekly: Boolean,
     limitNotes: List<String>,
+    session: SessionDisplay?,
     raiseReadyAtMillis: Long?,
     onCancelRaise: () -> Unit,
     emergencyRemaining: Int,
@@ -318,7 +324,8 @@ private fun UsageHeroCard(
             centerValue = if (unlimited) {
                 stringResource(R.string.unlimited)
             } else {
-                formatCountdown(remaining)
+                // 1시간이 넘게 남았으면 "500:00" 대신 "8시간 20분".
+                if (remaining >= 60 * 60_000L) formatDuration(context, remaining) else formatCountdown(remaining)
             },
             centerLabel = stringResource(R.string.home_ring_label),
             modifier = Modifier.padding(vertical = Spacing.sm),
@@ -341,6 +348,7 @@ private fun UsageHeroCard(
             },
             equalHeight = true,
         )
+        session?.let { SessionMeter(it) }
         limitNotes.forEach { HelperText(it) }
         if (raiseReadyAtMillis != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -812,6 +820,64 @@ private fun HomeScreenPreview() {
             onManualBlockChange = {},
             onMonitoringChange = {},
             modifier = modifier,
+        )
+    }
+}
+
+/** 연속 시청 막대에 그릴 값. [endsAtMillis]는 창이 열려 있을 때만. */
+data class SessionDisplay(
+    val usedMillis: Long,
+    val limitMillis: Long,
+    val windowMillis: Long,
+    val endsAtMillis: Long?,
+)
+
+/**
+ * 연속 시청 제한: 창 안에서 본 시간 / 창 한도를 막대로, 아래에 언제 리셋되는지. 일일 한도 링 바로
+ * 아래에 둬서 "지금 이 자리에서 얼마나 더 볼 수 있나"가 한눈에 보이게 한다.
+ */
+@Composable
+private fun SessionMeter(session: SessionDisplay) {
+    val context = LocalContext.current
+    val full = session.usedMillis >= session.limitMillis
+    val fraction = (session.usedMillis.toFloat() / session.limitMillis).coerceIn(0f, 1f)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.home_session_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(
+                    R.string.home_session_value,
+                    formatDuration(context, session.usedMillis),
+                    formatDuration(context, session.limitMillis),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fraction },
+            color = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp),
+        )
+        val endsAt = session.endsAtMillis
+        HelperText(
+            when {
+                endsAt == null -> stringResource(
+                    R.string.home_session_idle_foot,
+                    formatDuration(context, session.windowMillis),
+                )
+                full -> stringResource(R.string.home_session_blocked_foot, formatClockTime(endsAt))
+                else -> stringResource(
+                    R.string.home_session_open_foot,
+                    formatClockTime(endsAt),
+                    formatDuration(context, session.limitMillis - session.usedMillis),
+                )
+            },
         )
     }
 }

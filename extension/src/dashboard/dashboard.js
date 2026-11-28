@@ -14,7 +14,7 @@ import {
 import { limitProgress } from '../lib/limits.js';
 import { resolveLimitForDate } from '../lib/limitHistory.js';
 import { mergeHistories } from '../lib/historyMerge.js';
-import { applyI18n, pluralMessageKey, t, tCount } from '../lib/i18n.js';
+import { applyI18n, formatDuration, pluralMessageKey, t, tCount } from '../lib/i18n.js';
 
 applyI18n();
 
@@ -89,10 +89,8 @@ function setHistoryNote(message) {
   if (el) el.textContent = message;
 }
 
-function formatMinutes(ms) {
-  if (!Number.isFinite(ms)) return t('common_unlimited');
-  return tCount('minutes', Math.round(ms / 60000));
-}
+// "2000분" 대신 "33시간 20분"(lib/i18n.js formatDuration).
+const formatMinutes = formatDuration;
 
 /**
  * 히트맵 툴팁에 들어갈 판정 근거 한 줄. 긴급 시청분은 스트릭 판정에서 빠지므로(gamification.js의
@@ -449,7 +447,7 @@ async function init() {
     );
     const limitLabel = Number.isFinite(captionLimitMs)
       ? t(weekly ? 'dashboard_weekly_limit_value' : 'dashboard_daily_limit_value', [
-          String(Math.round(captionLimitMs / 60000))
+          formatDuration(captionLimitMs)
         ])
       : t('common_unlimited');
     // 단복수는 연속 일수로 가르고, $1에는 위 한도 문구가 들어간다.

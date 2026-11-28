@@ -99,6 +99,7 @@ import com.tubelimiter.app.ui.theme.Sizes
 import com.tubelimiter.app.ui.theme.Spacing
 import com.tubelimiter.app.usage.formatDuration
 import com.tubelimiter.app.usage.isPickableApp
+import com.tubelimiter.app.usage.parseDurationMinutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -232,10 +233,10 @@ fun SettingsScreen(
                     label = { formatDuration(context, minutesToMillis(it)) },
                     onSelect = onWeeklyLimitChange,
                 )
-                NumberEntryField(
+                DurationEntryField(
                     label = stringResource(R.string.settings_minutes_entry_daily),
-                    value = settings.limit.weeklyLimitMinutes,
-                    minValue = 0,
+                    minutes = settings.limit.weeklyLimitMinutes,
+                    unlimitedValue = 0,
                     onCommit = onWeeklyLimitChange,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -244,13 +245,13 @@ fun SettingsScreen(
                 ChipGroup(
                     options = withCurrent(LIMIT_PRESETS_MINUTES, settings.limit.dailyLimitMinutes),
                     selected = settings.limit.dailyLimitMinutes,
-                    label = { stringResource(R.string.count_minutes, it) },
+                    label = { formatDuration(context, minutesToMillis(it)) },
                     onSelect = onDailyLimitChange,
                 )
-                NumberEntryField(
+                DurationEntryField(
                     label = stringResource(R.string.settings_minutes_entry_daily),
-                    value = settings.limit.dailyLimitMinutes,
-                    minValue = 0,
+                    minutes = settings.limit.dailyLimitMinutes,
+                    unlimitedValue = 0,
                     onCommit = onDailyLimitChange,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -286,10 +287,10 @@ fun SettingsScreen(
                 },
                 onSelect = onSessionLimitChange,
             )
-            NumberEntryField(
+            DurationEntryField(
                 label = stringResource(R.string.settings_minutes_entry_session),
-                value = settings.sessionLimitMinutes,
-                minValue = 0,
+                minutes = settings.sessionLimitMinutes,
+                unlimitedValue = 0,
                 onCommit = onSessionLimitChange,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -628,10 +629,10 @@ private fun TaperCard(
         }
         var target by remember(current) { mutableStateOf((current / 2).coerceAtLeast(1)) }
         var weeks by remember { mutableStateOf(TAPER_WEEK_PRESETS[1]) }
-        NumberEntryField(
+        DurationEntryField(
             label = stringResource(R.string.settings_taper_target),
-            value = target,
-            minValue = 1,
+            minutes = target,
+            unlimitedValue = 0,
             onCommit = { target = it },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -646,6 +647,63 @@ private fun TaperCard(
             Text(stringResource(R.string.settings_taper_start))
         }
     }
+}
+
+/**
+ * 시간 입력칸. 분 숫자 대신 "2시간 30분", "2:30", "150" 어느 모양이든 받고(usage/DurationInput.kt), 받은
+ * 값은 "2시간 30분" 모양으로 다시 보여줘서 무엇으로 읽혔는지 바로 보이게 한다. "무제한"은
+ * [unlimitedValue]로 바꾼다(일일·주간·연속 시청은 0, 요일별은 -1). 못 알아보면 저장하지 않고 알린다.
+ */
+@Composable
+private fun DurationEntryField(
+    label: String,
+    minutes: Int,
+    unlimitedValue: Int,
+    onCommit: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    fun display(value: Int): String = when {
+        unlimitedValue < 0 && value == unlimitedValue -> context.getString(R.string.unlimited)
+        value <= 0 -> "0"
+        else -> formatDuration(context, minutesToMillis(value))
+    }
+    var text by remember(minutes) { mutableStateOf(display(minutes)) }
+    var invalid by remember(minutes) { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun commit() {
+        val parsed = parseDurationMinutes(text)
+        if (parsed == null) {
+            invalid = true
+            return
+        }
+        val value = if (parsed == -1) unlimitedValue else parsed
+        invalid = false
+        text = display(value)
+        onCommit(value)
+        keyboardController?.hide()
+    }
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it.take(24)
+            invalid = false
+        },
+        label = { Text(label) },
+        placeholder = { Text(stringResource(R.string.duration_input_placeholder)) },
+        isError = invalid,
+        supportingText = if (invalid) {
+            { Text(stringResource(R.string.duration_input_invalid)) }
+        } else {
+            null
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { commit() }),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -685,7 +743,7 @@ private fun DayLimitEditor(dayLabel: String, minutes: Int, onChange: (Int) -> Un
                                     if (option == UNLIMITED_MINUTES) {
                                         stringResource(R.string.unlimited)
                                     } else {
-                                        stringResource(R.string.count_minutes, option)
+                                        formatDuration(LocalContext.current, minutesToMillis(option))
                                     },
                                 )
                             },
@@ -693,10 +751,10 @@ private fun DayLimitEditor(dayLabel: String, minutes: Int, onChange: (Int) -> Un
                     }
             }
         }
-        NumberEntryField(
+        DurationEntryField(
             label = stringResource(R.string.settings_minutes_entry_by_day),
-            value = minutes,
-            minValue = UNLIMITED_MINUTES,
+            minutes = minutes,
+            unlimitedValue = UNLIMITED_MINUTES,
             onCommit = onChange,
             modifier = Modifier.fillMaxWidth(),
         )

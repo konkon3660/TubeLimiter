@@ -573,42 +573,49 @@
         <div id="weeklyLimitBlock" style="display: none">
           <div class="field-row">
             <label for="weeklyLimitInput" data-i18n="options_weekly_limit_label"></label>
-            <input type="number" id="weeklyLimitInput" min="0" value="210" />
+            <input type="text" id="weeklyLimitInput" class="duration-input" autocomplete="off" />
           </div>
           <div class="input-hint" data-i18n="options_weekly_limit_hint"></div>
         </div>
         <div id="simpleLimitBlock" class="field-row">
           <label for="dailyLimitInput" data-i18n="options_daily_limit_label"></label>
-          <input type="number" id="dailyLimitInput" min="0" value="30" />
+          <input type="text" id="dailyLimitInput" class="duration-input" autocomplete="off" />
         </div>
         <div id="byDayLimitBlock" style="display: none">
           <div class="day-limit-row" data-day="0">
-            <label data-i18n="weekday_sunday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_sunday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="1">
-            <label data-i18n="weekday_monday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_monday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="2">
-            <label data-i18n="weekday_tuesday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_tuesday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="3">
-            <label data-i18n="weekday_wednesday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_wednesday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="4">
-            <label data-i18n="weekday_thursday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_thursday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="5">
-            <label data-i18n="weekday_friday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_friday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="day-limit-row" data-day="6">
-            <label data-i18n="weekday_saturday"></label><input type="number" min="-1" />
+            <label data-i18n="weekday_saturday"></label
+            ><input type="text" class="duration-input" autocomplete="off" />
           </div>
           <div class="input-hint" data-i18n="options_by_day_hint"></div>
         </div>
         <div class="input-hint" data-i18n="options_limit_boost_hint"></div>
         <div class="field-row" style="margin-top: 14px">
           <label for="shortsLimitInput" data-i18n="options_shorts_limit_label"></label>
-          <input type="number" id="shortsLimitInput" min="0" value="0" />
+          <input type="text" id="shortsLimitInput" class="duration-input" autocomplete="off" />
           <div class="input-hint" data-i18n="options_shorts_limit_hint"></div>
         </div>
         <div
@@ -623,7 +630,7 @@
         <h4 data-i18n="options_section_session"></h4>
         <div class="field-row">
           <label for="sessionLimitInput" data-i18n="options_session_limit_label"></label>
-          <input type="number" id="sessionLimitInput" min="0" value="0" />
+          <input type="text" id="sessionLimitInput" class="duration-input" autocomplete="off" />
         </div>
         <div class="field-row">
           <label for="sessionWindowSelect" data-i18n="options_session_window_label"></label>
@@ -652,7 +659,7 @@
           <div class="input-hint" data-i18n="options_taper_hint"></div>
           <div class="field-row">
             <label for="taperTargetInput" data-i18n="options_taper_target_label"></label>
-            <input type="number" id="taperTargetInput" min="1" value="60" />
+            <input type="text" id="taperTargetInput" class="duration-input" autocomplete="off" />
           </div>
           <div class="field-row">
             <label for="taperWeeksSelect" data-i18n="options_taper_weeks_label"></label>
