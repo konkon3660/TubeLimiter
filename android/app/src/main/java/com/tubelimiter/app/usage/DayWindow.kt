@@ -74,6 +74,7 @@ fun durationParts(millis: Long): DurationParts {
  * (`duration_hours_minutes` 등).
  */
 fun DurationParts.format(context: Context): String = when {
+    hours > 0 && minutes == 0L -> context.getString(R.string.duration_hours, hours)
     hours > 0 -> context.getString(R.string.duration_hours_minutes, hours, minutes)
     minutes > 0 -> context.getString(R.string.duration_minutes, minutes)
     else -> context.getString(R.string.duration_seconds, seconds)

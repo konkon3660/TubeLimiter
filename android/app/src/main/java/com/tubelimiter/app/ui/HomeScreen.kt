@@ -65,6 +65,7 @@ import com.tubelimiter.app.limit.BlockReason
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.isUnlimited
 import com.tubelimiter.app.limit.messageRes
+import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.limit.resolveFocusStopTime
 import com.tubelimiter.app.sync.UsageSyncStatus
 import com.tubelimiter.app.ui.components.HelperText
@@ -83,6 +84,7 @@ import com.tubelimiter.app.ui.theme.Spacing
 import com.tubelimiter.app.usage.formatClockTime
 import com.tubelimiter.app.usage.formatCountdown
 import com.tubelimiter.app.usage.formatDuration
+import com.tubelimiter.app.usage.parseDurationMinutes
 
 /** From this share of the limit on, the ring turns amber: the last stretch before a block. */
 private const val RING_WARNING_FRACTION = 0.8f
@@ -308,7 +310,11 @@ private fun UsageHeroCard(
 ) {
     val context = LocalContext.current
     val unlimited = isUnlimited(limitMillis)
-    val remaining = (limitMillis - usedMillis).coerceAtLeast(0L)
+    // 차단까지 남은 시간은 일·주 한도와 연속 시청 중 **먼저 닿는 쪽**이다 — 한도만 보면 연속 시청으로
+    // 10분 뒤 막히는데 "35:00"이라고 말하게 된다.
+    val sessionLeft = session?.let { (it.limitMillis - it.usedMillis).coerceAtLeast(0L) }
+    val limitLeft = if (unlimited) null else (limitMillis - usedMillis).coerceAtLeast(0L)
+    val remaining = listOfNotNull(limitLeft, sessionLeft).minOrNull()
     val fraction = if (unlimited || limitMillis <= 0L) 0f else (usedMillis.toFloat() / limitMillis).coerceIn(0f, 1f)
     val ringColor = when {
         unlimited -> MaterialTheme.colorScheme.primary
@@ -321,13 +327,15 @@ private fun UsageHeroCard(
         UsageRing(
             fraction = fraction,
             ringColor = ringColor,
-            centerValue = if (unlimited) {
-                stringResource(R.string.unlimited)
-            } else {
+            centerValue = when {
+                // 이미 막혀 있으면(한도·연속 시청·집중·예약·직접) 카운트다운 대신 그렇다고 말한다. 이유는 바로 아래 모드 줄에.
+                blockReason != null -> stringResource(R.string.home_ring_blocked)
+                remaining == null -> stringResource(R.string.unlimited)
                 // 1시간이 넘게 남았으면 "500:00" 대신 "8시간 20분".
-                if (remaining >= 60 * 60_000L) formatDuration(context, remaining) else formatCountdown(remaining)
+                remaining >= 60 * 60_000L -> formatDuration(context, remaining)
+                else -> formatCountdown(remaining)
             },
-            centerLabel = stringResource(R.string.home_ring_label),
+            centerLabel = if (blockReason != null) null else stringResource(R.string.home_ring_label),
             modifier = Modifier.padding(vertical = Spacing.sm),
         )
 
@@ -390,7 +398,7 @@ private fun UsageRing(
     fraction: Float,
     ringColor: Color,
     centerValue: String,
-    centerLabel: String,
+    centerLabel: String?,
     modifier: Modifier = Modifier,
 ) {
     val animatedFraction by animateFloatAsState(
@@ -457,12 +465,14 @@ private fun UsageRing(
                     maxFontSize = MaterialTheme.typography.displayMedium.fontSize,
                 ),
             )
-            Text(
-                text = centerLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            if (centerLabel != null) {
+                Text(
+                    text = centerLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -737,7 +747,7 @@ private fun FocusCard(
                             text = stringResource(
                                 R.string.home_focus_scheduled_note,
                                 formatDuration(context, ((focusDelayEndMillis ?: nowMillis) - nowMillis).coerceAtLeast(0L)),
-                                focusDelayDurationMinutes,
+                                formatDuration(context, minutesToMillis(focusDelayDurationMinutes)),
                             ),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -752,10 +762,10 @@ private fun FocusCard(
                             first = { slot ->
                                 OutlinedTextField(
                                     value = delayText,
-                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) delayText = it },
+                                    onValueChange = { delayText = it.take(24) },
                                     label = { Text(stringResource(R.string.home_focus_delay_label)) },
                                     keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Number,
+                                        keyboardType = KeyboardType.Text,
                                         imeAction = ImeAction.Next,
                                     ),
                                     singleLine = true,
@@ -765,10 +775,10 @@ private fun FocusCard(
                             second = { slot ->
                                 OutlinedTextField(
                                     value = durationText,
-                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) durationText = it },
+                                    onValueChange = { durationText = it.take(24) },
                                     label = { Text(stringResource(R.string.home_focus_duration_label)) },
                                     keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Number,
+                                        keyboardType = KeyboardType.Text,
                                         imeAction = ImeAction.Done,
                                     ),
                                     singleLine = true,
@@ -778,8 +788,8 @@ private fun FocusCard(
                         )
                         Button(
                             onClick = {
-                                val delay = delayText.toIntOrNull() ?: 0
-                                val duration = durationText.toIntOrNull()?.takeIf { it > 0 } ?: 30
+                                val delay = parseDurationMinutes(delayText)?.coerceAtLeast(0) ?: 0
+                                val duration = parseDurationMinutes(durationText)?.takeIf { it > 0 } ?: 30
                                 onStartFocus(delay, duration)
                             },
                             modifier = buttonModifier,

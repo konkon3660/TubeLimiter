@@ -10,6 +10,7 @@
     <string name="duration_seconds">%1$ds</string>
     <string name="duration_minutes">%1$dm</string>
     <string name="duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="duration_hours">%1$dh</string>
 
     <plurals name="count_days">
         <item quantity="one">%1$d day</item>
@@ -103,6 +104,7 @@
     </plurals>
     <string name="home_level_line">%1$s Lv.%2$d · %3$d/%4$d XP</string>
     <string name="home_ring_label">Until block</string>
+    <string name="home_ring_blocked">Blocked</string>
     <string name="home_stat_used_today">Watched today</string>
     <string name="home_stat_used_week">Watched this week</string>
     <string name="weekly_report_total">Last week you watched %1$s (%2$s)</string>
@@ -155,10 +157,10 @@
     <string name="home_focus_cancel_stop">Keep it running</string>
     <string name="home_focus_remaining">%1$s left</string>
     <string name="home_focus_stop">End focus mode</string>
-    <string name="home_focus_scheduled_note">Starts in %1$s, runs for %2$d min</string>
+    <string name="home_focus_scheduled_note">Starts in %1$s, runs for %2$s</string>
     <string name="home_focus_cancel_schedule">Cancel</string>
-    <string name="home_focus_delay_label">Delay (min)</string>
-    <string name="home_focus_duration_label">Length (min)</string>
+    <string name="home_focus_delay_label">Delay</string>
+    <string name="home_focus_duration_label">Length</string>
     <string name="home_focus_start">Start focus mode</string>
     <string name="home_manual_block_title">Manual block</string>
     <string name="home_manual_block_on">Blocking, whatever the limit says</string>
@@ -261,7 +263,7 @@
     <string name="settings_alarms">Alerts</string>
     <string name="settings_alarm_interval_question">How often should we check in?</string>
     <string name="settings_alarm_interval_off">Off</string>
-    <string name="settings_alarm_interval_entry">Custom minutes (0 = off)</string>
+    <string name="settings_alarm_interval_entry">Custom (0 = off)</string>
     <string name="settings_alarm_milestones">Alert at 30, 10, 5 and 1 minutes left</string>
     <string name="settings_hardcore">Hardcore mode</string>
     <string name="settings_hardcore_intro">While this is on, any change that weakens blocking (raising a limit, adding emergency passes, deleting a scheduled block) is refused. Changes that tighten things still go through. Streaks and XP only build while it\'s on, and turning it off takes an hour to apply and resets your streak to zero.</string>

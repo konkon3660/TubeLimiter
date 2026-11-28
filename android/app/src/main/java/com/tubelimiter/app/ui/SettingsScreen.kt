@@ -355,15 +355,15 @@ fun SettingsScreen(
                     if (it == 0) {
                         stringResource(R.string.settings_alarm_interval_off)
                     } else {
-                        stringResource(R.string.count_minutes, it)
+                        formatDuration(context, minutesToMillis(it))
                     }
                 },
                 onSelect = onAlarmIntervalChange,
             )
-            NumberEntryField(
+            DurationEntryField(
                 label = stringResource(R.string.settings_alarm_interval_entry),
-                value = settings.alarmIntervalMinutes,
-                minValue = 0,
+                minutes = settings.alarmIntervalMinutes,
+                unlimitedValue = 0,
                 onCommit = onAlarmIntervalChange,
                 modifier = Modifier.fillMaxWidth(),
             )
