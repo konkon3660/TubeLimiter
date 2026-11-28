@@ -30,6 +30,13 @@
       body::-webkit-scrollbar {
         display: none;
       }
+      #untilBlock.long {
+        max-width: 76px;
+        font-size: 1em;
+        line-height: 1.2;
+        text-align: center;
+        word-break: keep-all;
+      }
       .session-card {
         margin: 10px 0 4px;
         padding: 10px 12px;
@@ -47,7 +54,8 @@
         margin: 8px 0 6px;
         border-radius: 4px;
         overflow: hidden;
-        background: var(--light-gray);
+        /* --light-gray는 라이트 모드에서 카드 배경과 같은 색이라 바탕이 안 보인다. */
+        background: var(--border-color);
       }
       .session-bar-fill {
         height: 100%;
@@ -91,7 +99,11 @@
           <div class="progress-circle-small" id="progressCircle">
             <div class="progress-content">
               <div class="progress-time" id="untilBlock">—</div>
-              <div class="progress-label" data-i18n="popup_until_block_label"></div>
+              <div
+                class="progress-label"
+                id="untilBlockLabel"
+                data-i18n="popup_until_block_label"
+              ></div>
             </div>
           </div>
         </div>

@@ -108,6 +108,9 @@
   "popup_tab_controls": {
     "message": "⚙️ Controls"
   },
+  "popup_ring_blocked": {
+    "message": "Blocked"
+  },
   "popup_until_block_label": {
     "message": "Until block"
   },

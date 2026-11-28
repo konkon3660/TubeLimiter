@@ -116,6 +116,9 @@
   "popup_tab_controls": {
     "message": "⚙️ 기능"
   },
+  "popup_ring_blocked": {
+    "message": "차단 중"
+  },
   "popup_until_block_label": {
     "message": "차단까지"
   },

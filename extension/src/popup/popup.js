@@ -239,10 +239,20 @@ async function renderLocal() {
   }
   document.getElementById('boostNote').style.display =
     settingsCache?.limit_boost_date === today ? '' : 'none';
-  renderSessionCard(settingsCache, sessionWindow);
-  document.getElementById('untilBlock').textContent = Number.isFinite(remaining)
-    ? formatCountdown(remaining)
-    : t('common_unlimited');
+  // 차단까지 남은 시간은 한도와 연속 시청 중 먼저 닿는 쪽 — 한도만 보면 연속 시청으로 10분 뒤
+  // 막히는데 "35:00"이라고 말하게 된다.
+  const untilBlockMs = Math.min(remaining, renderSessionCard(settingsCache, sessionWindow));
+  const untilBlock = document.getElementById('untilBlock');
+  // 이미 다 썼으면 "0:00 차단까지" 대신 "차단 중"(앱 홈 링과 같은 말).
+  untilBlock.textContent =
+    untilBlockMs <= 0
+      ? t('popup_ring_blocked')
+      : Number.isFinite(untilBlockMs)
+        ? formatCountdown(untilBlockMs)
+        : t('common_unlimited');
+  document.getElementById('untilBlockLabel').hidden = untilBlockMs <= 0;
+  // "31시간 45분"은 링(100px) 한 줄에 안 들어간다 — 글씨를 줄여 링 안에서 두 줄로.
+  untilBlock.classList.toggle('long', untilBlock.textContent.length > 6);
 
   // Shorts는 전체 사용량과 같은 기준(로컬 + 다른 기기 몫)으로 보여준다 — 팝업 숫자와 실제
   // 차단 판정(service-worker.js getEffectiveTodayShortsUsage)이 어긋나면 "아직 남았는데 막혔다"가 된다.
@@ -385,11 +395,12 @@ setInterval(renderLocal, 1000);
  * 연속 시청 카드: 창 안에서 본 시간 / 창 한도를 막대로, 아래에 언제 리셋되는지. 꺼져 있으면 숨긴다.
  * 창 상태는 이 브라우저 몫이다(lib/sessionWindow.js).
  */
+/** 연속 시청 카드를 그리고, 이 창에서 더 볼 수 있는 시간(ms)을 돌려준다. 제한이 꺼져 있으면 Infinity. */
 function renderSessionCard(settingsCache, sessionWindow) {
   const limitMs = (settingsCache?.session_limit_minutes || 0) * 60000;
   const card = document.getElementById('sessionCard');
   card.style.display = limitMs > 0 ? '' : 'none';
-  if (limitMs <= 0) return;
+  if (limitMs <= 0) return Infinity;
 
   const windowMinutes = settingsCache?.session_window_minutes || DEFAULT_SESSION_WINDOW_MINUTES;
   const end = sessionWindow ? sessionWindowEnd(sessionWindow, windowMinutes) : 0;
@@ -410,4 +421,5 @@ function renderSessionCard(settingsCache, sessionWindow) {
     : usedMs >= limitMs
       ? t('popup_session_blocked_foot', [resetAt])
       : t('popup_session_open_foot', [resetAt, formatDuration(limitMs - usedMs)]);
+  return Math.max(0, limitMs - usedMs);
 }

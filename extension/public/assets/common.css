@@ -567,7 +567,8 @@ body.dark-mode .status-inactive {
   position: absolute;
   inset: 7px;
   border-radius: 50%;
-  background: white;
+  /* white로 박아 두면 다크 모드(prefers-color-scheme)에서 흰 원이 뜬다. */
+  background: var(--bg-color);
   z-index: 1;
 }
 
