@@ -116,6 +116,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    // 화면 스크린샷 테스트(ui/ScreenshotTest.kt) — UI를 바꾸면 이걸로 실제 화면을 보고 끝낸다.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // Instrumentation tests (src/androidTest): they need a real Android runtime, so they run
     // via `connectedDebugAndroidTest` on a device/emulator, not with the JVM unit tests.
