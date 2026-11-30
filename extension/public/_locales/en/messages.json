@@ -798,7 +798,7 @@
     "message": "removing or shrinking a scheduled block"
   },
   "options_limit_boost_hint": {
-    "message": "Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays."
+    "message": "Raising takes a reason and a 10-minute wait. When raising, choose today only or a new default. A lowered limit applies at once and stays."
   },
   "options_section_session": { "message": "🔁 Session limit" },
   "options_session_limit_label": { "message": "Watch time per window (0 = off)" },
@@ -816,6 +816,9 @@
   "popup_limit_boosted": { "message": "Raised for today only · back to normal at 4 AM" },
   "block_reason_session_limit": {
     "message": "You've used up this watch session, so YouTube is paused until the window ends."
+  },
+  "options_raise_keep_confirm": {
+    "message": "Keep the raised limit as your default?\n\nOK: keep it\nCancel: today only (back at 4 AM tomorrow)"
   },
   "options_raise_reason_prompt": {
     "message": "Why raise the limit? Write one line and it goes up in 10 minutes."

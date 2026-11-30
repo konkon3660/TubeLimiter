@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planLimitBoost, revertExpiredBoost } from '../src/lib/limitBoost.js';
+import { planLimitBoost, revertExpiredBoost, switchLimitMode } from '../src/lib/limitBoost.js';
 import { raisesLimit } from '../src/lib/hardcoreLock.js';
 import { ACCESS_STATE, planSettingsSave } from '../src/lib/offlineSettings.js';
 import { LIMIT_RAISE_DELAY_MS, settleSettings } from '../src/lib/limitRaise.js';
@@ -103,4 +103,30 @@ test('하드코어 판정은 되돌린 한도 기준이다 — 어제 올린 값
     today: TODAY
   });
   assert.equal(plan.action, 'blocked');
+});
+
+test('방식을 바꾸면 칸에 있던 초기값 대신 지금 총량을 옮긴다', () => {
+  const daily = { ...BASE, daily_limit_ms: 120 * MIN };
+  const weekly = switchLimitMode(daily, 'weekly');
+  assert.equal(weekly.daily_limit_reset_frequency, 'weekly');
+  assert.equal(weekly.weekly_limit_ms, 840 * MIN);
+  assert.equal(raisesLimit(daily, weekly), false);
+  assert.equal(raisesLimit(weekly, daily), false);
+  assert.deepEqual(
+    Object.values(switchLimitMode(daily, 'by_day').daily_limit_by_day),
+    Array(7).fill(120)
+  );
+  // 7로 안 나누어 떨어지면 내림 — 올리기로 잡히지 않는다.
+  const odd = { ...BASE, daily_limit_reset_frequency: 'weekly', weekly_limit_ms: 1000 * MIN };
+  assert.equal(switchLimitMode(odd, 'daily').daily_limit_ms, 142 * MIN);
+  assert.equal(raisesLimit(odd, switchLimitMode(odd, 'daily')), false);
+  // 무제한은 무제한으로, 아주 작은 주간 한도도 일일 0(=무제한)으로 떨어지지 않는다.
+  const unlimited = { ...BASE, daily_limit_ms: 0 };
+  assert.equal(switchLimitMode(unlimited, 'weekly').weekly_limit_ms, 0);
+  assert.deepEqual(
+    Object.values(switchLimitMode(unlimited, 'by_day').daily_limit_by_day),
+    Array(7).fill(-1)
+  );
+  const tiny = { ...BASE, daily_limit_reset_frequency: 'weekly', weekly_limit_ms: 5 * MIN };
+  assert.equal(switchLimitMode(tiny, 'daily').daily_limit_ms, 1 * MIN);
 });

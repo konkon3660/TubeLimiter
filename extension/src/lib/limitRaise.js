@@ -1,8 +1,8 @@
 // 한도를 올리는 건 **10분 뒤에** 적용된다. 이유를 한 줄 적어야 요청할 수 있고, 기다리는 동안 언제든
 // 취소할 수 있다. 내리는 건 지금처럼 바로 적용된다.
 //
-// 충동은 보통 몇 분이면 꺼지는데, 예전에는 누르는 순간 한도가 풀렸다. 적용된 올리기는 그날만 유지되고
-// (lib/limitBoost.js), 이유는 limit_raise_log에 쌓여 주간 리포트에 나온다. 안드로이드
+// 충동은 보통 몇 분이면 꺼지는데, 예전에는 누르는 순간 한도가 풀렸다. 적용된 올리기는 그날만 유지되거나
+// (lib/limitBoost.js), 요청할 때 keep을 고르면 새 기본 한도가 된다. 이유는 limit_raise_log에 쌓여 주간 리포트에 나온다. 안드로이드
 // limit/LimitRaise.kt와 같은 규칙.
 
 import { isHardcoreChangeAllowed } from './hardcoreLock.js';
@@ -45,5 +45,7 @@ function settleRaise(current, today, nowMs) {
   if (!isHardcoreChangeAllowed(current, raised).allowed) {
     return { ...current, limit_raise_request: null };
   }
+  // 기본값으로 올린 거면 돌아갈 원래 한도가 없다 — 이미 오늘만 올려둔 게 있어도 같이 지운다.
+  if (request.keep) return { ...raised, limit_boost_date: null, limit_base: null };
   return { ...raised, ...planLimitBoost(current, raised, today) };
 }

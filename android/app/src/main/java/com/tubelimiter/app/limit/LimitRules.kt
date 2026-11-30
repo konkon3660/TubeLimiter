@@ -30,6 +30,32 @@ data class LimitConfig(
 
 fun minutesToMillis(minutes: Int): Long = minutes * 60_000L
 
+/**
+ * 한도 방식을 바꾼다. 새 방식 칸에는 **지금 한 주에 볼 수 있는 총량**을 그대로 옮겨 담는다 — 그 칸에 있던
+ * 초기값(주간 3시간 30분 등)이 그대로 진짜 한도가 되면 안 된다(하루 2시간이던 사람이 주간으로 바꾸자마자
+ * 주 3시간 30분으로 깎였고, 그걸 되올리면 "오늘만 올리기"라 매일 새벽 되돌아갔다). 총량이 같으니 올리기도
+ * 내리기도 아니다. 7로 나누어 떨어지지 않으면 내림 — 올리기로 잡히지 않게. 확장 `switchLimitMode`와 같은 규칙.
+ */
+fun LimitConfig.switchedTo(target: LimitFrequency): LimitConfig {
+    if (target == frequency) return this
+    val week = weeklyCapacity(this)
+    val unlimited = week == Long.MAX_VALUE
+    // 일일 0은 "무제한"이라 0으로 떨어지면 안 된다.
+    val perDay = if (unlimited) 0 else (week / 7).toInt().coerceAtLeast(1)
+    return when (target) {
+        LimitFrequency.WEEKLY -> copy(frequency = target, weeklyLimitMinutes = if (unlimited) 0 else week.toInt())
+        LimitFrequency.DAILY -> copy(frequency = target, dailyLimitMinutes = perDay)
+        LimitFrequency.BY_DAY -> {
+            val day = when {
+                unlimited -> UNLIMITED_MINUTES
+                frequency == LimitFrequency.DAILY -> dailyLimitMinutes
+                else -> perDay
+            }
+            copy(frequency = target, byDayMinutes = List(7) { day })
+        }
+    }
+}
+
 fun isUnlimited(limitMillis: Long): Boolean = limitMillis == UNLIMITED_MILLIS
 
 /**

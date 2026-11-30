@@ -39,7 +39,7 @@ import { applyI18n, formatDuration, formatDurationInput, t, tCount } from '../li
 import { parseDurationMinutes } from '../lib/duration.js';
 import { addDaysToDate, getTodayDate } from '../lib/time.js';
 import { scheduledMinutes, startTaper } from '../lib/taper.js';
-import { revertExpiredBoost } from '../lib/limitBoost.js';
+import { revertExpiredBoost, switchLimitMode } from '../lib/limitBoost.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES } from '../lib/sessionWindow.js';
 
 applyI18n();
@@ -107,12 +107,57 @@ const limitModeSelect = document.getElementById('limitModeSelect');
 const simpleLimitBlock = document.getElementById('simpleLimitBlock');
 const byDayLimitBlock = document.getElementById('byDayLimitBlock');
 const weeklyLimitBlock = document.getElementById('weeklyLimitBlock');
+let shownLimitMode = 'daily';
 function showLimitMode(mode) {
+  shownLimitMode = mode;
   simpleLimitBlock.style.display = mode === 'daily' ? '' : 'none';
   byDayLimitBlock.style.display = mode === 'by_day' ? '' : 'none';
   weeklyLimitBlock.style.display = mode === 'weekly' ? '' : 'none';
 }
-limitModeSelect.addEventListener('change', () => showLimitMode(limitModeSelect.value));
+// 방식을 바꾸면 새 방식 칸에 지금 총량을 옮겨 담는다(lib/limitBoost.js switchLimitMode) — 칸에 남아 있던
+// 초기값이 그대로 한도가 되면 안 된다. 지금 칸에 못 읽는 값이 있으면 옮기지 않는다(저장할 때 알린다).
+limitModeSelect.addEventListener('change', () => {
+  try {
+    const switched = switchLimitMode(readLimitFields(shownLimitMode), limitModeSelect.value);
+    writeLimitFields(switched);
+  } catch {
+    // 잘못 적은 칸은 저장 버튼이 알려준다.
+  }
+  showLimitMode(limitModeSelect.value);
+});
+
+function readLimitFields(mode) {
+  const byDay = {};
+  document.querySelectorAll('.day-limit-row').forEach((row) => {
+    byDay[row.dataset.day] = readDurationInput(row.querySelector('input'), -1);
+  });
+  return {
+    daily_limit_reset_frequency: mode,
+    daily_limit_ms: durationMinutes('dailyLimitInput') * 60000,
+    weekly_limit_ms: durationMinutes('weeklyLimitInput') * 60000,
+    daily_limit_by_day: byDay
+  };
+}
+
+function writeLimitFields(limit) {
+  const mode = limit.daily_limit_reset_frequency;
+  if (mode === 'weekly') {
+    document.getElementById('weeklyLimitInput').value = formatDurationInput(
+      limit.weekly_limit_ms / 60000
+    );
+  } else if (mode === 'daily') {
+    document.getElementById('dailyLimitInput').value = formatDurationInput(
+      limit.daily_limit_ms / 60000
+    );
+  } else {
+    document.querySelectorAll('.day-limit-row').forEach((row) => {
+      row.querySelector('input').value = formatDurationInput(
+        limit.daily_limit_by_day[row.dataset.day],
+        -1
+      );
+    });
+  }
+}
 
 // 하드코어 모드: 켜져 있으면 한도를 못 건드리게 잠근다.
 // 끄는 것도 즉시 반영되면 충동적으로 껐다 켰다 할 수 있으므로, "해제 예약"만 남겨두고
@@ -192,8 +237,14 @@ async function notifyBackground() {
  *
  * @returns {Promise<{ok: boolean, offline?: boolean, violations?: Array, error?: object}>}
  */
-async function persistSettings(patch, raiseReason = null) {
-  const plan = planSettingsSave({ accessState, current: currentSettings, patch, raiseReason });
+async function persistSettings(patch, raiseReason = null, keepRaise = false) {
+  const plan = planSettingsSave({
+    accessState,
+    current: currentSettings,
+    patch,
+    raiseReason,
+    keepRaise
+  });
   if (plan.action === 'needsReason') return { ok: false, needsReason: true };
   if (plan.action === 'blocked') return { ok: false, violations: plan.violations };
 
@@ -794,7 +845,9 @@ document.getElementById('saveButton').addEventListener('click', async () => {
       fillForm(currentSettings);
       return;
     }
-    result = await persistSettings(settings, reason);
+    // 오늘만 쓸지, 기본값으로 계속 쓸지 — 기본 한도를 올릴 방법이 없으면 정한 값이 매일 새벽 되돌아간다.
+    const keep = window.confirm(t('options_raise_keep_confirm'));
+    result = await persistSettings(settings, reason, keep);
   }
   if (!result.ok) {
     statusEl.textContent = saveFailureText(result);

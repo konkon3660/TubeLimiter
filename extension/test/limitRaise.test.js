@@ -77,3 +77,31 @@ test('기다리는 사이 하드코어를 켜면 올리기는 버린다', () => 
   assert.equal(settled.daily_limit_ms, 30 * MIN);
   assert.equal(settled.limit_raise_request, null);
 });
+
+test('기본값으로 계속 쓰기를 고른 올리기는 다음 날에도 남는다', () => {
+  const queued = planSettingsSave({
+    accessState: ACCESS_STATE.online,
+    current: BASE,
+    patch: { daily_limit_ms: 500 * MIN },
+    today: TODAY,
+    nowMs: NOW,
+    raiseReason: '주간으로',
+    keepRaise: true
+  });
+  assert.equal(queued.settings.limit_raise_request.keep, true);
+  const applied = settleSettings(queued.settings, TODAY, NOW + LIMIT_RAISE_DELAY_MS);
+  assert.equal(applied.daily_limit_ms, 500 * MIN);
+  assert.equal(applied.limit_boost_date, null);
+  assert.equal(applied.limit_base, null);
+  assert.equal(
+    settleSettings(applied, '2026-11-28', NOW + LIMIT_RAISE_DELAY_MS).daily_limit_ms,
+    500 * MIN
+  );
+  // 고르지 않으면 지금처럼 오늘만이다.
+  const todayOnly = settleSettings(
+    save(BASE, { daily_limit_ms: 500 * MIN }, '피곤함').settings,
+    TODAY,
+    NOW + LIMIT_RAISE_DELAY_MS
+  );
+  assert.equal(todayOnly.limit_boost_date, TODAY);
+});

@@ -8,6 +8,31 @@ import java.time.LocalDate
 
 class LimitRulesTest {
 
+    @Test
+    fun `switching the limit mode carries the weekly total instead of a stale default`() {
+        val daily = LimitConfig(dailyLimitMinutes = 120, weeklyLimitMinutes = DEFAULT_WEEKLY_LIMIT_MINUTES)
+        val weekly = daily.switchedTo(LimitFrequency.WEEKLY)
+        assertEquals(LimitFrequency.WEEKLY, weekly.frequency)
+        assertEquals(840, weekly.weeklyLimitMinutes)
+        assertFalse(raisesLimit(daily, weekly))
+        assertFalse(raisesLimit(weekly, daily))
+
+        assertEquals(List(7) { 120 }, daily.switchedTo(LimitFrequency.BY_DAY).byDayMinutes)
+        // 7로 안 나누어 떨어지면 내림 — 올리기로 잡히지 않는다.
+        val odd = LimitConfig(weeklyLimitMinutes = 1000, frequency = LimitFrequency.WEEKLY)
+        assertEquals(142, odd.switchedTo(LimitFrequency.DAILY).dailyLimitMinutes)
+        assertEquals(List(7) { 142 }, odd.switchedTo(LimitFrequency.BY_DAY).byDayMinutes)
+        assertFalse(raisesLimit(odd, odd.switchedTo(LimitFrequency.DAILY)))
+        // 무제한은 무제한으로, 아주 작은 주간 한도도 일일 0(=무제한)으로 떨어지지 않는다.
+        assertEquals(0, LimitConfig(dailyLimitMinutes = 0).switchedTo(LimitFrequency.WEEKLY).weeklyLimitMinutes)
+        assertEquals(
+            List(7) { UNLIMITED_MINUTES },
+            LimitConfig(dailyLimitMinutes = 0).switchedTo(LimitFrequency.BY_DAY).byDayMinutes,
+        )
+        assertEquals(1, LimitConfig(weeklyLimitMinutes = 5, frequency = LimitFrequency.WEEKLY).switchedTo(LimitFrequency.DAILY).dailyLimitMinutes)
+        assertEquals(daily, daily.switchedTo(LimitFrequency.DAILY))
+    }
+
     // 2026-09-02 is a Wednesday; 2026-09-06 is a Sunday.
     private val wednesday = LocalDate.of(2026, 9, 2)
     private val sunday = LocalDate.of(2026, 9, 6)

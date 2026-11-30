@@ -6,7 +6,7 @@
 // 하드코어가 꺼져 있을 때 올린 한도가 하루를 넘기지 않게 한다. 안드로이드 limit/LimitBoost.kt와
 // 같은 규칙.
 
-import { raisesLimit } from './hardcoreLock.js';
+import { raisesLimit, weekCapacity } from './hardcoreLock.js';
 
 /** 한도를 이루는 네 컬럼. limit_base에도 이 모양 그대로 들어간다(안드로이드 encodeLimitColumns). */
 export const LIMIT_FIELDS = Object.freeze([
@@ -22,6 +22,34 @@ export function pickLimit(settings) {
     if (settings?.[field] !== undefined) limit[field] = settings[field];
   }
   return limit;
+}
+
+/**
+ * 한도 방식을 바꿀 때 새 방식 칸에 넣을 값. 지금 한 주에 볼 수 있는 총량을 그대로 옮긴다 — 그 칸에 있던
+ * 초기값(주간 3시간 30분 등)이 그대로 진짜 한도가 되면 안 된다(하루 2시간이던 사람이 주간으로 바꾸자마자
+ * 주 3시간 30분으로 깎였고, 그걸 되올리면 "오늘만 올리기"라 매일 새벽 되돌아갔다). 총량이 같으니 올리기도
+ * 내리기도 아니다. 7로 나누어 떨어지지 않으면 내림 — 올리기로 잡히지 않게. 안드로이드 LimitRules.kt
+ * switchedTo와 같은 규칙.
+ */
+export function switchLimitMode(settings, mode) {
+  const from = settings?.daily_limit_reset_frequency || 'daily';
+  if (from === mode) return { ...settings };
+  const week = weekCapacity(settings || {});
+  const unlimited = !Number.isFinite(week);
+  // 일일 0은 "무제한"이라 0으로 떨어지면 안 된다.
+  const perDay = unlimited ? 0 : Math.max(1, Math.floor(week / 7));
+  const next = { ...settings, daily_limit_reset_frequency: mode };
+  if (mode === 'weekly') {
+    next.weekly_limit_ms = unlimited ? 0 : week * 60000;
+  } else if (mode === 'daily') {
+    next.daily_limit_ms = perDay * 60000;
+  } else {
+    const day = unlimited ? -1 : from === 'daily' ? settings.daily_limit_ms / 60000 : perDay;
+    next.daily_limit_by_day = Object.fromEntries(
+      [0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), day])
+    );
+  }
+  return next;
 }
 
 /** 날짜가 지난 상향을 원래 한도로 되돌린 설정. 지나지 않았거나 상향이 없으면 그대로 돌려준다. */

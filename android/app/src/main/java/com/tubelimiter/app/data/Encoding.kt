@@ -74,15 +74,17 @@ fun decodeLimitConfig(raw: String?): LimitConfig? {
 
 /** 올리기 요청. 이유는 사용자가 쓴 글이라 [ScheduleWindow]처럼 제어 문자로 가른다. */
 fun encodeLimitRaiseRequest(request: LimitRaiseRequest): String =
-    listOf(encodeLimitConfig(request.limit), request.requestedAtMillis.toString(), request.reason)
+    listOf(encodeLimitConfig(request.limit), request.requestedAtMillis.toString(), request.reason, if (request.keep) "1" else "0")
         .joinToString(SCHEDULE_FIELD_SEPARATOR)
 
 fun decodeLimitRaiseRequest(raw: String?): LimitRaiseRequest? {
-    val parts = raw?.split(SCHEDULE_FIELD_SEPARATOR)?.takeIf { it.size == 3 } ?: return null
+    // 3칸은 keep이 생기기 전에 저장된 값이다.
+    val parts = raw?.split(SCHEDULE_FIELD_SEPARATOR)?.takeIf { it.size == 3 || it.size == 4 } ?: return null
     return LimitRaiseRequest(
         limit = decodeLimitConfig(parts[0]) ?: return null,
         reason = parts[2],
         requestedAtMillis = parts[1].toLongOrNull() ?: return null,
+        keep = parts.getOrNull(3) == "1",
     )
 }
 

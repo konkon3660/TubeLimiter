@@ -8,15 +8,23 @@ import java.time.LocalDate
  * 취소할 수 있다. 내리는 건 지금처럼 바로 적용된다.
  *
  * 충동은 보통 몇 분이면 꺼지는데, 예전에는 누르는 순간 한도가 풀렸다. 적용된 올리기는 그날만
- * 유지된다([planLimitBoost]). 이유는 [Settings.limitRaiseLog]에 쌓여 주간 리포트에 나온다.
+ * 유지되거나([planLimitBoost]), 요청할 때 [LimitRaiseRequest.keep]을 고르면 새 기본 한도가 된다. 이유는 [Settings.limitRaiseLog]에 쌓여 주간 리포트에 나온다.
  * 확장 `lib/limitRaise.js`와 같은 규칙.
  */
 
 const val LIMIT_RAISE_DELAY_MILLIS = 10 * 60 * 1000L
 const val LIMIT_RAISE_LOG_CAPACITY = 30
 
-/** 기다리는 중인 올리기. [limit]은 적용될 한도 전체다. */
-data class LimitRaiseRequest(val limit: LimitConfig, val reason: String, val requestedAtMillis: Long) {
+/**
+ * 기다리는 중인 올리기. [limit]은 적용될 한도 전체다. [keep]이면 적용된 뒤 그대로 기본 한도가 되고, 아니면
+ * 그날만 쓰고 원래 한도로 돌아간다.
+ */
+data class LimitRaiseRequest(
+    val limit: LimitConfig,
+    val reason: String,
+    val requestedAtMillis: Long,
+    val keep: Boolean = false,
+) {
     val readyAtMillis: Long get() = requestedAtMillis + LIMIT_RAISE_DELAY_MILLIS
 }
 
@@ -47,6 +55,7 @@ fun planSettingsEdit(
     todayKey: String,
     nowMillis: Long,
     raiseReason: String?,
+    keepRaise: Boolean = false,
 ): SettingsEditPlan {
     val current = settleSettings(stored, todayKey, nowMillis)
     val edited = transform(current)
@@ -59,7 +68,7 @@ fun planSettingsEdit(
     val queued = if (raising) {
         edited.copy(
             limit = current.limit,
-            limitRaiseRequest = LimitRaiseRequest(edited.limit, raiseReason.orEmpty().trim(), nowMillis),
+            limitRaiseRequest = LimitRaiseRequest(edited.limit, raiseReason.orEmpty().trim(), nowMillis, keepRaise),
         )
     } else {
         edited
@@ -91,5 +100,6 @@ private fun settleRaise(current: Settings, todayKey: String, nowMillis: Long): S
             .takeLast(LIMIT_RAISE_LOG_CAPACITY),
     )
     if (!isHardcoreChangeAllowed(current, raised).allowed) return current.copy(limitRaiseRequest = null)
-    return planLimitBoost(current, raised, todayKey)
+    // 기본값으로 올린 거면 돌아갈 원래 한도가 없다 — 이미 오늘만 올려둔 게 있어도 같이 지운다.
+    return if (request.keep) raised.copy(limitBoostDate = null, limitBase = null) else planLimitBoost(current, raised, todayKey)
 }

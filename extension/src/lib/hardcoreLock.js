@@ -96,8 +96,8 @@ export function raisesLimit(previous, next) {
   return false;
 }
 
-/** 한 주에 최대로 볼 수 있는 분 (안드로이드 weeklyCapacity). */
-function weekCapacity(settings) {
+/** 한 주에 최대로 볼 수 있는 분 (안드로이드 weeklyCapacity). 무제한이면 Infinity. */
+export function weekCapacity(settings) {
   if (settings.daily_limit_reset_frequency === 'weekly') {
     return minutesValue(settings.weekly_limit_ms / 60000);
   }

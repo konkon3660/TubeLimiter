@@ -391,11 +391,12 @@ private fun encodeLimitColumns(config: LimitConfig): JsonObject = buildJsonObjec
     put(SettingsColumn.WEEKLY_LIMIT_MS, config.weeklyLimitMinutes * 60_000L)
 }
 
-/** `limit_raise_request` = `{limit: {한도 네 컬럼}, reason, requested_at(ms)}`. 확장과 같은 모양. */
+/** `limit_raise_request` = `{limit: {한도 네 컬럼}, reason, requested_at(ms), keep}`. 확장과 같은 모양. */
 private fun encodeRaiseRequest(request: LimitRaiseRequest): JsonObject = buildJsonObject {
     put("limit", encodeLimitColumns(request.limit))
     put("reason", request.reason)
     put("requested_at", request.requestedAtMillis)
+    put("keep", request.keep)
 }
 
 private fun decodeRaiseRequest(raw: JsonObject, fallback: LimitConfig): LimitRaiseRequest? {
@@ -405,6 +406,7 @@ private fun decodeRaiseRequest(raw: JsonObject, fallback: LimitConfig): LimitRai
         limit = decodeLimitColumns(limit, fallback),
         reason = raw["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         requestedAtMillis = requestedAt,
+        keep = raw["keep"]?.jsonPrimitive?.booleanOrNull ?: false,
     )
 }
 

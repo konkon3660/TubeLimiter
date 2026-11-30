@@ -130,6 +130,9 @@
     <string name="raise_reason_hint">Write one line and the limit goes up in 10 minutes. Changed your mind? Cancel it on Home.</string>
     <string name="raise_reason_label">Reason</string>
     <string name="raise_reason_confirm">Raise in 10 min</string>
+    <string name="raise_reason_keep">Keep it as my default</string>
+    <string name="raise_reason_keep_off">Today only. Goes back at 4 AM tomorrow.</string>
+    <string name="raise_reason_keep_on">Becomes your default in 10 minutes.</string>
     <string name="raise_reason_cancel">Never mind</string>
     <string name="raise_queued_toast">The limit goes up in 10 minutes. You can cancel it on Home.</string>
     <string name="home_session_title">This session</string>
@@ -216,7 +219,7 @@
     <string name="settings_limit_mode_by_day">By weekday</string>
     <string name="settings_limit_mode_weekly">Weekly</string>
     <string name="settings_weekly_limit">Weekly limit</string>
-    <string name="settings_limit_boost_hint">Raising takes a reason and a 10-minute wait. A raised limit applies to today only and goes back at 4 AM tomorrow. A lowered limit applies at once and stays.</string>
+    <string name="settings_limit_boost_hint">Raising takes a reason and a 10-minute wait. When raising, choose today only or a new default. A lowered limit applies at once and stays.</string>
     <string name="settings_watch_apps">Other apps under the same limit</string>
     <string name="settings_watch_apps_none">None · if you drift to another app when YouTube is blocked, add it. Its time comes out of the same limit, and it gets blocked too.</string>
     <string name="settings_watch_apps_pick">Pick apps</string>

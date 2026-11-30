@@ -273,7 +273,8 @@ export function planSettingsSave({
   patch,
   today = getTodayDate(),
   nowMs = Date.now(),
-  raiseReason = null
+  raiseReason = null,
+  keepRaise = false
 }) {
   // 순서가 계약이다(안드로이드 limit/LimitRaise.kt planSettingsEdit와 같다): (1) 지난 상향·끝난 대기를
   // 먼저 정리하고, (2) 편집을 얹고, (3) 하드코어를 요청한 값 그대로 판정하고(막힐 올리기에 이유를
@@ -302,7 +303,9 @@ export function planSettingsSave({
         limit_raise_request: {
           limit: pickLimit(merged),
           reason: raiseReason.trim(),
-          requested_at: nowMs
+          requested_at: nowMs,
+          // 적용된 뒤 기본 한도로 남길지(아니면 그날만). lib/limitRaise.js settleRaise.
+          keep: Boolean(keepRaise)
         }
       }
     : merged;

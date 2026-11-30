@@ -59,6 +59,23 @@ class LimitRaiseTest {
     }
 
     @Test
+    fun `a raise kept as the default stays after the day ends`() {
+        val boosted = settleSettings(
+            (planSettingsEdit(base, raiseTo(60), today, now, "오늘만") as SettingsEditPlan.Save).next,
+            today,
+            now + LIMIT_RAISE_DELAY_MILLIS,
+        )
+        // 오늘만 올려둔 위에 기본값으로 올리면 돌아갈 원래 한도가 사라진다.
+        val queued = (planSettingsEdit(boosted, raiseTo(500), today, now + LIMIT_RAISE_DELAY_MILLIS, "주간으로", keepRaise = true) as SettingsEditPlan.Save).next
+        assertTrue(queued.limitRaiseRequest!!.keep)
+        val applied = settleSettings(queued, today, now + 2 * LIMIT_RAISE_DELAY_MILLIS)
+        assertEquals(500, applied.limit.dailyLimitMinutes)
+        assertNull(applied.limitBoostDate)
+        assertNull(applied.limitBase)
+        assertEquals(500, settleSettings(applied, "2026-11-28", now + 2 * LIMIT_RAISE_DELAY_MILLIS).limit.dailyLimitMinutes)
+    }
+
+    @Test
     fun `turning hardcore on while waiting drops the raise`() {
         val queued = (planSettingsEdit(base, raiseTo(500), today, now, "이유") as SettingsEditPlan.Save).next
         val settled = settleSettings(queued.copy(hardcoreMode = true), today, now + LIMIT_RAISE_DELAY_MILLIS)
@@ -74,6 +91,11 @@ class LimitRaiseTest {
 
         val request = queued.limitRaiseRequest!!
         assertEquals(request, decodeLimitRaiseRequest(encodeLimitRaiseRequest(request)))
+        val kept = request.copy(keep = true)
+        assertEquals(kept, decodeLimitRaiseRequest(encodeLimitRaiseRequest(kept)))
+        // keep이 생기기 전에 저장된 3칸짜리는 오늘만 올리기로 읽힌다.
+        val legacy = encodeLimitRaiseRequest(request).substringBeforeLast("")
+        assertEquals(request, decodeLimitRaiseRequest(legacy))
         val log = listOf(LimitRaiseLogEntry(1L, "x, y"), LimitRaiseLogEntry(2L, ""))
         assertEquals(log, decodeLimitRaiseLog(encodeLimitRaiseLog(log)))
     }

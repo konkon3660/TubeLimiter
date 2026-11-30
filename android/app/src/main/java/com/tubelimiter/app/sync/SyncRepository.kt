@@ -77,12 +77,16 @@ class SyncRepository(
      * 2. 통과하면 **로컬에 먼저 쓴다.** DataStore가 1차 저장소라 차단 판정이 즉시 새 값을 본다.
      * 3. 그 다음 서버로 올린다. 실패가 "서버에 못 닿음"이면 바뀐 컬럼을 대기분에 쌓는다.
      */
-    suspend fun saveSettings(transform: (Settings) -> Settings, raiseReason: String? = null): SettingsSaveResult {
+    suspend fun saveSettings(
+        transform: (Settings) -> Settings,
+        raiseReason: String? = null,
+        keepRaise: Boolean = false,
+    ): SettingsSaveResult {
         val stored = settingsStore.settings.first()
         val now = System.currentTimeMillis()
         // 판정은 순수 함수가 한다 — 지난 상향 되돌리기, 올리기는 10분 대기로, 하드코어, 오늘만 표식까지
         // 순서가 계약이라 한 곳에 있다(limit/LimitRaise.kt planSettingsEdit).
-        val plan = planSettingsEdit(stored, transform, effectiveDate(now).toString(), now, raiseReason)
+        val plan = planSettingsEdit(stored, transform, effectiveDate(now).toString(), now, raiseReason, keepRaise)
         val next = when (plan) {
             SettingsEditPlan.NeedsRaiseReason -> return SettingsSaveResult.NeedsRaiseReason
             is SettingsEditPlan.Rejected -> return SettingsSaveResult.Rejected(plan.violations)
