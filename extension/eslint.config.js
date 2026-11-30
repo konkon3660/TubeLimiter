@@ -55,7 +55,7 @@ export default [
 
   {
     // build.mjs runs on Node, not in a page.
-    files: ['build.mjs', 'zip.mjs'],
+    files: ['build.mjs', 'zip.mjs', 'tools/**/*.mjs'],
     languageOptions: {
       globals: { ...globals.node }
     }
