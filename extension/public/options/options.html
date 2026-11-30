@@ -635,12 +635,8 @@
           <input type="text" id="sessionLimitInput" class="duration-input" autocomplete="off" />
         </div>
         <div class="field-row">
-          <label for="sessionWindowSelect" data-i18n="options_session_window_label"></label>
-          <select id="sessionWindowSelect">
-            <option value="120" data-i18n="options_session_window_2h"></option>
-            <option value="180" data-i18n="options_session_window_3h"></option>
-            <option value="300" data-i18n="options_session_window_5h"></option>
-          </select>
+          <label for="sessionWindowInput" data-i18n="options_session_window_label"></label>
+          <input type="text" id="sessionWindowInput" class="duration-input" autocomplete="off" />
         </div>
         <div class="input-hint" data-i18n="options_session_hint"></div>
       </div>
@@ -664,12 +660,8 @@
             <input type="text" id="taperTargetInput" class="duration-input" autocomplete="off" />
           </div>
           <div class="field-row">
-            <label for="taperWeeksSelect" data-i18n="options_taper_weeks_label"></label>
-            <select id="taperWeeksSelect">
-              <option value="4" data-i18n="options_taper_weeks_4"></option>
-              <option value="8" data-i18n="options_taper_weeks_8" selected></option>
-              <option value="12" data-i18n="options_taper_weeks_12"></option>
-            </select>
+            <label for="taperWeeksInput" data-i18n="options_taper_weeks_label"></label>
+            <input type="number" id="taperWeeksInput" min="1" max="52" />
           </div>
           <button
             type="button"
@@ -731,7 +723,7 @@
         <h4 data-i18n="options_section_alarms"></h4>
         <div class="field-row">
           <label for="alarmIntervalInput" data-i18n="options_alarm_interval_label"></label>
-          <input type="number" id="alarmIntervalInput" min="0" value="0" />
+          <input type="text" id="alarmIntervalInput" class="duration-input" autocomplete="off" />
         </div>
         <label class="checkbox-row"
           ><input type="checkbox" id="alarmMilestonesToggle" />

@@ -26,8 +26,16 @@ UI를 건드린 변경은 **스크린샷을 직접 열어 보기 전에는 끝�
 - 표시: `formatDuration` — 확장 `src/lib/i18n.js`, 앱 `usage/DayWindow.kt`. "2시간 30분" / "2시간" / "30분".
 - 입력: `parseDurationMinutes`(확장 `src/lib/duration.js`, 앱 `usage/DurationInput.kt`)로 "2시간 30분", "2:30", "150"을 다 받는다. 칸은 앱 `DurationEntryField`, 확장 `.duration-input`.
 
+## 기본값·프리셋을 지어내지 않는다
+
+사용자가 고르지 않은 값이 사용자의 설정처럼 동작하면 안 된다. 주간 한도 칸의 초기값(30분×7 = 3시간 30분)이 방식을 바꾸는 순간 진짜 한도가 됐고, 그 뒤로는 올릴 때마다 "오늘만 올리기"라 매일 새벽 3시간 30분으로 되돌아갔다.
+
+- 프리셋 칩(2시간·3시간 30분… 같은 버튼)을 만들지 않는다. 값은 입력칸으로 받는다.
+- 비어 있던 칸을 쓰게 되면 사용자의 지금 값에서 옮겨 온다(방식 전환은 `switchLimitMode` / `LimitConfig.switchedTo` — 주 총량 유지).
+- 새 설정에 초기값이 꼭 필요하면 먼저 사용자에게 묻는다.
+
 ## 검사 명령
 
-- 확장: `cd extension && npm test && npx eslint . && npx prettier --check .`
+- 확장: `cd extension && npm test && npm run lint && npm run format:check`
 - 앱: `cd android && ./gradlew ktlintCheck :app:testDebugUnitTest`
 - 한도·연속 시청 같은 순수 규칙은 Kotlin과 JS에 같은 계약으로 있고 테스트도 양쪽에 있다 — 한쪽만 바꾸지 않는다.

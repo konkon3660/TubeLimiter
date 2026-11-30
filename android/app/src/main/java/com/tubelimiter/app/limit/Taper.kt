@@ -14,8 +14,6 @@ import java.time.temporal.ChronoUnit
  * 모드가 아니면 아무것도 하지 않는다. 확장 `lib/taper.js`와 같은 규칙.
  */
 
-val TAPER_WEEK_PRESETS = listOf(4, 8, 12)
-
 /** [startWeek]는 시작한 주의 월요일 날짜 키. 분은 [frequency]의 단위(하루 분 또는 한 주 분)다. */
 data class TaperGoal(
     val frequency: LimitFrequency,

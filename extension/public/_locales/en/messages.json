@@ -307,7 +307,7 @@
     "message": "⏰ Alarms"
   },
   "options_alarm_interval_label": {
-    "message": "Remind me every N minutes (0 = off)"
+    "message": "Remind me every (0 = off)"
   },
   "options_alarm_milestones_label": {
     "message": "Remind me when time is running out (30/10/5/1 min left)"
@@ -803,9 +803,6 @@
   "options_section_session": { "message": "🔁 Session limit" },
   "options_session_limit_label": { "message": "Watch time per window (0 = off)" },
   "options_session_window_label": { "message": "Window" },
-  "options_session_window_2h": { "message": "2 hours" },
-  "options_session_window_3h": { "message": "3 hours" },
-  "options_session_window_5h": { "message": "5 hours" },
   "options_session_hint": {
     "message": "How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted in this browser only."
   },
@@ -836,10 +833,7 @@
     "message": "Set a target and a period, and the limit drops by the same step every Monday at 4 AM (same-every-day and weekly modes). It cannot be stopped in hardcore mode."
   },
   "options_taper_target_label": { "message": "Target limit" },
-  "options_taper_weeks_label": { "message": "Period" },
-  "options_taper_weeks_4": { "message": "4 weeks" },
-  "options_taper_weeks_8": { "message": "8 weeks" },
-  "options_taper_weeks_12": { "message": "12 weeks" },
+  "options_taper_weeks_label": { "message": "Weeks" },
   "options_taper_start": { "message": "Start cutting" },
   "options_taper_stop": { "message": "Stop the gradual cut" },
   "options_taper_cannot_start": {

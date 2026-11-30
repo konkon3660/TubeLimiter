@@ -11,8 +11,6 @@ package com.tubelimiter.app.limit
  */
 
 const val DEFAULT_SESSION_WINDOW_MINUTES = 300
-val SESSION_WINDOW_PRESETS_MINUTES = listOf(120, 180, 300)
-val SESSION_LIMIT_PRESETS_MINUTES = listOf(60, 90, 120, 180)
 
 /** 열려 있는 창 하나. [usedMillis]는 창이 열린 뒤 본 시간이다. */
 data class SessionWindow(val startMillis: Long, val usedMillis: Long)

@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -75,14 +73,9 @@ import com.tubelimiter.app.diagnostics.diagnosticKindLabelRes
 import com.tubelimiter.app.diagnostics.formatDiagnosticTime
 import com.tubelimiter.app.limit.EmergencyResetFrequency
 import com.tubelimiter.app.limit.HardcoreViolation
-import com.tubelimiter.app.limit.LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.LimitFrequency
-import com.tubelimiter.app.limit.SESSION_LIMIT_PRESETS_MINUTES
-import com.tubelimiter.app.limit.SESSION_WINDOW_PRESETS_MINUTES
 import com.tubelimiter.app.limit.ScheduleWindow
-import com.tubelimiter.app.limit.TAPER_WEEK_PRESETS
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
-import com.tubelimiter.app.limit.WEEKLY_LIMIT_PRESETS_MINUTES
 import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.locale.AppLanguage
 import com.tubelimiter.app.ui.components.ChipGroup
@@ -103,16 +96,10 @@ import com.tubelimiter.app.usage.parseDurationMinutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ALARM_INTERVAL_PRESETS = listOf(0, 10, 30, 60)
-private val EMERGENCY_ALLOWANCE_PRESETS = listOf(0, 1, 3, 5)
-
 /**
  * The extension lets any number be typed, so a synced account can arrive holding a value
  * no preset covers (20 minutes, say). Fold it in rather than showing nothing selected.
  */
-private fun withCurrent(presets: List<Int>, current: Int): List<Int> =
-    (presets + current).distinct().sorted()
-
 /** Full-width, 52dp-tall buttons: card actions sit low on the screen, within thumb reach. */
 private val cardButtonModifier = Modifier
     .fillMaxWidth()
@@ -227,12 +214,6 @@ fun SettingsScreen(
             if (settings.limit.frequency == LimitFrequency.WEEKLY) {
                 SubHeading(stringResource(R.string.settings_weekly_limit))
                 HelperText(stringResource(R.string.settings_weekly_limit_hint))
-                ChipGroup(
-                    options = withCurrent(WEEKLY_LIMIT_PRESETS_MINUTES, settings.limit.weeklyLimitMinutes),
-                    selected = settings.limit.weeklyLimitMinutes,
-                    label = { formatDuration(context, minutesToMillis(it)) },
-                    onSelect = onWeeklyLimitChange,
-                )
                 DurationEntryField(
                     label = stringResource(R.string.settings_minutes_entry_daily),
                     minutes = settings.limit.weeklyLimitMinutes,
@@ -242,12 +223,6 @@ fun SettingsScreen(
                 )
             } else if (settings.limit.frequency == LimitFrequency.DAILY) {
                 SubHeading(stringResource(R.string.settings_daily_limit))
-                ChipGroup(
-                    options = withCurrent(LIMIT_PRESETS_MINUTES, settings.limit.dailyLimitMinutes),
-                    selected = settings.limit.dailyLimitMinutes,
-                    label = { formatDuration(context, minutesToMillis(it)) },
-                    onSelect = onDailyLimitChange,
-                )
                 DurationEntryField(
                     label = stringResource(R.string.settings_minutes_entry_daily),
                     minutes = settings.limit.dailyLimitMinutes,
@@ -279,14 +254,6 @@ fun SettingsScreen(
         SectionCard(title = stringResource(R.string.settings_session)) {
             HelperText(stringResource(R.string.settings_session_intro))
             SubHeading(stringResource(R.string.settings_session_limit))
-            ChipGroup(
-                options = withCurrent(listOf(0) + SESSION_LIMIT_PRESETS_MINUTES, settings.sessionLimitMinutes),
-                selected = settings.sessionLimitMinutes,
-                label = {
-                    if (it <= 0) stringResource(R.string.settings_session_off) else formatDuration(context, minutesToMillis(it))
-                },
-                onSelect = onSessionLimitChange,
-            )
             DurationEntryField(
                 label = stringResource(R.string.settings_minutes_entry_session),
                 minutes = settings.sessionLimitMinutes,
@@ -295,22 +262,18 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             SubHeading(stringResource(R.string.settings_session_window))
-            ChipGroup(
-                options = withCurrent(SESSION_WINDOW_PRESETS_MINUTES, settings.sessionWindowMinutes),
-                selected = settings.sessionWindowMinutes,
-                label = { formatDuration(context, minutesToMillis(it)) },
-                onSelect = onSessionWindowChange,
+            DurationEntryField(
+                label = stringResource(R.string.settings_session_window_entry),
+                minutes = settings.sessionWindowMinutes,
+                unlimitedValue = 0,
+                // 창 길이는 0일 수 없다 — 0·"무제한"은 저장하지 않는다.
+                onCommit = { if (it > 0) onSessionWindowChange(it) },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
         SectionCard(title = stringResource(R.string.settings_emergency)) {
             HelperText(stringResource(R.string.settings_emergency_intro))
-            ChipGroup(
-                options = EMERGENCY_ALLOWANCE_PRESETS,
-                selected = settings.emergencyAllowance,
-                label = { pluralStringResource(R.plurals.settings_emergency_allowance, it, it) },
-                onSelect = onEmergencyAllowanceChange,
-            )
             NumberEntryField(
                 label = stringResource(R.string.settings_emergency_entry),
                 value = settings.emergencyAllowance,
@@ -348,18 +311,6 @@ fun SettingsScreen(
 
         SectionCard(title = stringResource(R.string.settings_alarms)) {
             SubHeading(stringResource(R.string.settings_alarm_interval_question))
-            ChipGroup(
-                options = ALARM_INTERVAL_PRESETS,
-                selected = settings.alarmIntervalMinutes,
-                label = {
-                    if (it == 0) {
-                        stringResource(R.string.settings_alarm_interval_off)
-                    } else {
-                        formatDuration(context, minutesToMillis(it))
-                    }
-                },
-                onSelect = onAlarmIntervalChange,
-            )
             DurationEntryField(
                 label = stringResource(R.string.settings_alarm_interval_entry),
                 minutes = settings.alarmIntervalMinutes,
@@ -627,8 +578,10 @@ private fun TaperCard(
         } else {
             settings.limit.dailyLimitMinutes
         }
-        var target by remember(current) { mutableStateOf((current / 2).coerceAtLeast(1)) }
-        var weeks by remember { mutableStateOf(TAPER_WEEK_PRESETS[1]) }
+        // 대신 정해주는 값은 없다 — 목표는 지금 한도에서 시작하고 기간은 직접 적는다.
+        var target by remember(current) { mutableStateOf(current) }
+        var weeksText by remember { mutableStateOf("") }
+        val weeks = weeksText.toIntOrNull()?.takeIf { it in 1..52 }
         DurationEntryField(
             label = stringResource(R.string.settings_taper_target),
             minutes = target,
@@ -636,14 +589,20 @@ private fun TaperCard(
             onCommit = { target = it },
             modifier = Modifier.fillMaxWidth(),
         )
-        SubHeading(stringResource(R.string.settings_taper_weeks))
-        ChipGroup(
-            options = TAPER_WEEK_PRESETS,
-            selected = weeks,
-            label = { pluralStringResource(R.plurals.settings_taper_weeks_value, it, it) },
-            onSelect = { weeks = it },
+        OutlinedTextField(
+            value = weeksText,
+            onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) weeksText = it },
+            label = { Text(stringResource(R.string.settings_taper_weeks)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { onStart(target, weeks) }, modifier = cardButtonModifier) {
+        Button(
+            onClick = { weeks?.let { onStart(target, it) } },
+            // 지금이 무제한(0)이면 목표에서 바로 시작한다(startTaper와 같은 규칙).
+            enabled = weeks != null && target > 0 && (current <= 0 || target < current),
+            modifier = cardButtonModifier,
+        ) {
             Text(stringResource(R.string.settings_taper_start))
         }
     }
@@ -711,52 +670,21 @@ private fun SubHeading(text: String) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/**
- * One day of the by-day limit: the presets scroll sideways on the day's own line so seven days
- * stay a scannable list, with free entry underneath as in the daily mode.
- */
+/** 요일별 한도 한 줄: 요일 이름 옆에 그날 시간 입력칸. */
 @Composable
 private fun DayLimitEditor(dayLabel: String, minutes: Int, onChange: (Int) -> Unit) {
-    Column(
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(dayLabel, style = MaterialTheme.typography.titleMedium)
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                (withCurrent(LIMIT_PRESETS_MINUTES, minutes) + UNLIMITED_MINUTES)
-                    .distinct()
-                    .forEach { option ->
-                        FilterChip(
-                            selected = minutes == option,
-                            onClick = { onChange(option) },
-                            label = {
-                                Text(
-                                    if (option == UNLIMITED_MINUTES) {
-                                        stringResource(R.string.unlimited)
-                                    } else {
-                                        formatDuration(LocalContext.current, minutesToMillis(option))
-                                    },
-                                )
-                            },
-                        )
-                    }
-            }
-        }
+        Text(dayLabel, style = MaterialTheme.typography.titleMedium)
         DurationEntryField(
             label = stringResource(R.string.settings_minutes_entry_by_day),
             minutes = minutes,
             unlimitedValue = UNLIMITED_MINUTES,
             onCommit = onChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -228,11 +228,7 @@
     <string name="settings_taper">Gradual cut</string>
     <string name="settings_taper_intro">Set a target and a period, and the limit drops by the same step every Monday at 4 AM. It lasts longer than cutting all at once.</string>
     <string name="settings_taper_target">Target limit</string>
-    <string name="settings_taper_weeks">Period</string>
-    <plurals name="settings_taper_weeks_value">
-        <item quantity="one">%1$d week</item>
-        <item quantity="other">%1$d weeks</item>
-    </plurals>
+    <string name="settings_taper_weeks">Weeks</string>
     <string name="settings_taper_start">Start cutting</string>
     <string name="settings_taper_active">This week %1$s · next week %2$s · target %3$s</string>
     <string name="settings_taper_cancel">Stop the gradual cut</string>
@@ -240,21 +236,22 @@
     <string name="settings_session">Session limit</string>
     <string name="settings_session_intro">How much you can watch in a window that opens when you start watching. Once it is used up, you are blocked until the window ends. Separate from the daily and weekly limits, and counted on this device only.</string>
     <string name="settings_session_limit">Watch time per window</string>
+    <string name="settings_session_window_entry">Length</string>
     <string name="settings_session_window">Window</string>
     <string name="settings_session_off">Off</string>
-    <string name="settings_minutes_entry_session">Custom (0 = off)</string>
+    <string name="settings_minutes_entry_session">Time (0 = off)</string>
     <string name="settings_weekly_limit_hint">Total time for the week, starting Monday 4 AM. Time watched on your other devices counts too.</string>
     <string name="settings_daily_limit">Daily limit</string>
     <string name="settings_by_day_limit">Limit per weekday</string>
-    <string name="settings_minutes_entry_daily">Custom (0 = no limit)</string>
-    <string name="settings_minutes_entry_by_day">Custom (unlimited, 0 = block the day)</string>
+    <string name="settings_minutes_entry_daily">Time (0 = no limit)</string>
+    <string name="settings_minutes_entry_by_day">Time (unlimited, 0 = block the day)</string>
     <string name="settings_emergency">Emergency passes</string>
     <string name="settings_emergency_intro">Opens YouTube for five minutes while you\'re blocked.</string>
     <plurals name="settings_emergency_allowance">
         <item quantity="one">%1$d pass</item>
         <item quantity="other">%1$d passes</item>
     </plurals>
-    <string name="settings_emergency_entry">Custom count</string>
+    <string name="settings_emergency_entry">Count</string>
     <string name="settings_emergency_reset_daily">Daily</string>
     <string name="settings_emergency_reset_weekly">Weekly</string>
     <string name="settings_emergency_reset_monthly">Monthly</string>
@@ -266,7 +263,7 @@
     <string name="settings_alarms">Alerts</string>
     <string name="settings_alarm_interval_question">How often should we check in?</string>
     <string name="settings_alarm_interval_off">Off</string>
-    <string name="settings_alarm_interval_entry">Custom (0 = off)</string>
+    <string name="settings_alarm_interval_entry">Interval (0 = off)</string>
     <string name="settings_alarm_milestones">Alert at 30, 10, 5 and 1 minutes left</string>
     <string name="settings_hardcore">Hardcore mode</string>
     <string name="settings_hardcore_intro">While this is on, any change that weakens blocking (raising a limit, adding emergency passes, deleting a scheduled block) is refused. Changes that tighten things still go through. Streaks and XP only build while it\'s on, and turning it off takes an hour to apply and resets your streak to zero.</string>
@@ -378,15 +375,4 @@
         <item quantity="one">Block in %1$dm</item>
         <item quantity="other">Block in %1$dm</item>
     </plurals>
-    <string name="usage_sync_title">Today · by device</string>
-    <string name="usage_sync_local">This phone: %1$s</string>
-    <string name="usage_sync_other">Other devices: %1$s</string>
-    <string name="usage_sync_pending">Waiting to upload: %1$s</string>
-    <string name="usage_sync_last_success">Last usage upload and download: %1$s</string>
-    <string name="usage_sync_unknown">Not checked yet</string>
-    <string name="usage_sync_note">Other devices includes PCs and other phones, as of the last sync.</string>
-    <string name="usage_sync_now">Sync usage now</string>
-    <string name="usage_sync_busy">Syncing…</string>
-    <string name="usage_sync_success">Usage uploaded and the latest total received.</string>
-    <string name="usage_sync_failed">Could not sync. Check your connection, sign-in status and diagnostics in Settings.</string>
 </resources>

@@ -239,10 +239,7 @@
     <string name="settings_taper">점진적 감량</string>
     <string name="settings_taper_intro">목표와 기간을 정하면 매주 월요일 새벽 4시마다 같은 양씩 한도가 내려가요. 한 번에 확 줄이는 것보다 오래 갑니다.</string>
     <string name="settings_taper_target">목표 한도</string>
-    <string name="settings_taper_weeks">기간</string>
-    <plurals name="settings_taper_weeks_value">
-        <item quantity="other">%1$d주</item>
-    </plurals>
+    <string name="settings_taper_weeks">기간 (주)</string>
     <string name="settings_taper_start">감량 시작</string>
     <string name="settings_taper_active">이번 주 %1$s · 다음 주 %2$s · 목표 %3$s</string>
     <string name="settings_taper_cancel">감량 목표 그만두기</string>
@@ -250,20 +247,21 @@
     <string name="settings_session">연속 시청 제한</string>
     <string name="settings_session_intro">보기 시작한 순간부터 정한 시간 동안 볼 수 있는 양이에요. 다 쓰면 그 시간이 끝날 때까지 막혀요. 일일·주간 한도와 따로 걸리고, 이 기기에서 본 시간만 셉니다.</string>
     <string name="settings_session_limit">한 번에 볼 수 있는 시간</string>
+    <string name="settings_session_window_entry">길이</string>
     <string name="settings_session_window">시간 창</string>
     <string name="settings_session_off">끔</string>
-    <string name="settings_minutes_entry_session">직접 입력(0=끔)</string>
+    <string name="settings_minutes_entry_session">시간 (0 = 끔)</string>
     <string name="settings_weekly_limit_hint">월요일 새벽 4시부터 한 주 동안 쓸 총량이에요. 다른 기기에서 본 시간도 같이 셉니다.</string>
     <string name="settings_daily_limit">하루 한도</string>
     <string name="settings_by_day_limit">요일별 한도</string>
-    <string name="settings_minutes_entry_daily">직접 입력(0=무제한)</string>
-    <string name="settings_minutes_entry_by_day">직접 입력(무제한, 0=그날 차단)</string>
+    <string name="settings_minutes_entry_daily">시간 (0 = 무제한)</string>
+    <string name="settings_minutes_entry_by_day">시간 (무제한, 0 = 그날 차단)</string>
     <string name="settings_emergency">긴급 시청</string>
     <string name="settings_emergency_intro">차단된 동안 5분만 예외로 열어줍니다.</string>
     <plurals name="settings_emergency_allowance">
         <item quantity="other">%1$d회</item>
     </plurals>
-    <string name="settings_emergency_entry">직접 입력(회)</string>
+    <string name="settings_emergency_entry">횟수</string>
     <string name="settings_emergency_reset_daily">매일 리셋</string>
     <string name="settings_emergency_reset_weekly">매주 리셋</string>
     <string name="settings_emergency_reset_monthly">매달 리셋</string>
@@ -273,9 +271,9 @@
     <string name="settings_watch_music_hint">꺼두면 음악을 듣는 시간은 영상 한도에서 깎이지 않습니다.</string>
     <string name="settings_watch_targets_browser">폰 브라우저로 여는 m.youtube.com은 막지 못합니다. 안드로이드에서는 앱이 어떤 주소를 열었는지 볼 수 없습니다.</string>
     <string name="settings_alarms">알림</string>
-    <string name="settings_alarm_interval_question">몇 분마다 알려줄까요</string>
+    <string name="settings_alarm_interval_question">얼마나 자주 알려줄까요</string>
     <string name="settings_alarm_interval_off">끔</string>
-    <string name="settings_alarm_interval_entry">직접 입력(0=끔)</string>
+    <string name="settings_alarm_interval_entry">간격 (0 = 끔)</string>
     <string name="settings_alarm_milestones">남은 시간 30·10·5·1분 알림</string>
     <string name="settings_hardcore">하드코어 모드</string>
     <string name="settings_hardcore_intro">켜져 있는 동안은 차단을 약하게 하는 변경(한도 늘리기, 긴급 시청 횟수 늘리기, 예약 차단 지우기 등)이 거부됩니다. 더 세게 만드는 변경은 그대로 돼요. 연속 기록과 XP는 켜져 있는 동안만 쌓이고, 끄기는 1시간 뒤에 적용되며 연속 기록은 0으로 초기화됩니다.</string>
@@ -392,15 +390,4 @@
     <plurals name="nudge_schedule_upcoming">
         <item quantity="other">%1$d분 후 차단</item>
     </plurals>
-    <string name="usage_sync_title">오늘 사용시간 · 기기별</string>
-    <string name="usage_sync_local">이 휴대폰: %1$s</string>
-    <string name="usage_sync_other">다른 기기: %1$s</string>
-    <string name="usage_sync_pending">전송 대기: %1$s</string>
-    <string name="usage_sync_last_success">최근 사용시간 전송·수신: %1$s</string>
-    <string name="usage_sync_unknown">아직 확인되지 않음</string>
-    <string name="usage_sync_note">다른 기기에는 PC·다른 휴대폰이 포함되며, 마지막 동기화 시점의 기록입니다.</string>
-    <string name="usage_sync_now">지금 사용시간 동기화</string>
-    <string name="usage_sync_busy">동기화 중…</string>
-    <string name="usage_sync_success">사용시간을 전송하고 최신 합계를 받았어요.</string>
-    <string name="usage_sync_failed">동기화하지 못했어요. 연결·로그인 상태와 설정의 진단 기록을 확인해 주세요.</string>
 </resources>

@@ -177,7 +177,7 @@ function applyLimitLockState(locked) {
   document.getElementById('dailyLimitInput').disabled = locked;
   document.getElementById('weeklyLimitInput').disabled = locked;
   document.getElementById('sessionLimitInput').disabled = locked;
-  document.getElementById('sessionWindowSelect').disabled = locked;
+  document.getElementById('sessionWindowInput').disabled = locked;
   // Shorts 한도도 같은 잠금에 걸린다. 여기서 빠뜨리면 하드코어 모드 중에 Shorts 한도만
   // 늘려서 커밋먼트를 우회할 수 있는 구멍이 된다 (전체 한도만 잠그는 건 반쪽짜리 잠금).
   document.getElementById('shortsLimitInput').disabled = locked;
@@ -329,7 +329,7 @@ document.getElementById('startTaperButton').addEventListener('click', async () =
   const goal = startTaper(
     currentSettings,
     parseDurationMinutes(document.getElementById('taperTargetInput').value) ?? 0,
-    Number(document.getElementById('taperWeeksSelect').value),
+    Number(document.getElementById('taperWeeksInput').value),
     getTodayDate()
   );
   if (!goal) {
@@ -720,7 +720,7 @@ function fillForm(loaded) {
   document.getElementById('sessionLimitInput').value = formatDurationInput(
     settings.session_limit_minutes ?? 0
   );
-  document.getElementById('sessionWindowSelect').value = String(
+  document.getElementById('sessionWindowInput').value = formatDurationInput(
     settings.session_window_minutes ?? DEFAULT_SESSION_WINDOW_MINUTES
   );
 
@@ -749,7 +749,9 @@ function fillForm(loaded) {
   document.getElementById('emergencyResetSelect').value =
     settings.emergency_config?.resetFrequency || 'daily';
 
-  document.getElementById('alarmIntervalInput').value = settings.alarm_interval_minutes ?? 0;
+  document.getElementById('alarmIntervalInput').value = formatDurationInput(
+    settings.alarm_interval_minutes ?? 0
+  );
   document.getElementById('alarmMilestonesToggle').checked =
     settings.alarm_milestones_enabled !== false;
 
@@ -782,6 +784,15 @@ function readDurationInput(input, unlimitedValue = 0) {
 const durationMinutes = (id, unlimitedValue = 0) =>
   readDurationInput(document.getElementById(id), unlimitedValue);
 
+/** 연속 시청 시간 창 길이. 0·"무제한"은 창이 될 수 없어서 못 읽은 값처럼 알린다. */
+function sessionWindowMinutes() {
+  const input = document.getElementById('sessionWindowInput');
+  const minutes = readDurationInput(input);
+  if (minutes > 0) return minutes;
+  input.focus();
+  throw new Error(t('options_duration_invalid', [input.value]));
+}
+
 // 칸을 벗어나면 읽은 값을 "2시간 30분" 모양으로 다시 써서, 무엇으로 읽혔는지 바로 보이게 한다.
 document.querySelectorAll('.duration-input').forEach((input) => {
   input.placeholder = t('options_duration_placeholder');
@@ -803,7 +814,7 @@ function collectSettings() {
     daily_limit_reset_frequency: limitModeSelect.value,
     weekly_limit_ms: durationMinutes('weeklyLimitInput') * 60000,
     session_limit_minutes: durationMinutes('sessionLimitInput'),
-    session_window_minutes: Number(document.getElementById('sessionWindowSelect').value),
+    session_window_minutes: sessionWindowMinutes(),
     daily_limit_ms: durationMinutes('dailyLimitInput') * 60000,
     daily_limit_by_day: dailyLimitByDay,
     // 입력이 비어 있으면 Number('')가 NaN이라 bigint 컬럼 upsert가 통째로 실패한다 — 0(제한 없음)으로 접는다.
@@ -814,7 +825,7 @@ function collectSettings() {
       dailyUses: Number(document.getElementById('emergencyUsesInput').value),
       resetFrequency: document.getElementById('emergencyResetSelect').value
     },
-    alarm_interval_minutes: Number(document.getElementById('alarmIntervalInput').value),
+    alarm_interval_minutes: durationMinutes('alarmIntervalInput'),
     alarm_milestones_enabled: document.getElementById('alarmMilestonesToggle').checked,
     scheduled_blocks: scheduledBlocks
   };

@@ -5,11 +5,9 @@ import com.tubelimiter.app.usage.weekStartDate
 import java.time.LocalDate
 
 const val DEFAULT_LIMIT_MINUTES = 30
-val LIMIT_PRESETS_MINUTES = listOf(15, 30, 60, 90, 120)
 
 /** 일일 기본값 7일치. 서버 `weekly_limit_ms` 기본값(12600000)과 같아야 한다. */
 const val DEFAULT_WEEKLY_LIMIT_MINUTES = DEFAULT_LIMIT_MINUTES * 7
-val WEEKLY_LIMIT_PRESETS_MINUTES = listOf(120, 210, 300, 420, 600)
 
 /** Stand-in for the extension's `Infinity`. */
 const val UNLIMITED_MILLIS = Long.MAX_VALUE

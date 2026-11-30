@@ -1,14 +1,20 @@
 package com.tubelimiter.app.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.tubelimiter.app.RaiseReasonFields
 import com.tubelimiter.app.data.Settings
 import com.tubelimiter.app.gamification.StreakRecord
 import com.tubelimiter.app.limit.BlockReason
@@ -73,6 +79,23 @@ class ScreenshotTest {
                 hardcoreMode = true,
             ),
         )
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w360dp-h4200dp-xxhdpi")
+    fun settingsByDay() = shoot("settings-by-day") {
+        SettingsPage(
+            Settings(limit = LimitConfig(byDayMinutes = listOf(-1, 120, 90, 90, 90, 150, 0), frequency = LimitFrequency.BY_DAY)),
+        )
+    }
+
+    @Test
+    fun raiseDialog() = shoot("raise-dialog") {
+        // 대화상자 창은 Robolectric에서 idle이 안 돼서 본문만 그린다. 끈 상태·켠 상태 둘 다.
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            RaiseReasonFields("주간으로 관리", {}, keep = false, onKeepChange = {})
+            RaiseReasonFields("", {}, keep = true, onKeepChange = {})
+        }
     }
 
     /** 같은 화면을 라이트·다크로 한 장씩. */
