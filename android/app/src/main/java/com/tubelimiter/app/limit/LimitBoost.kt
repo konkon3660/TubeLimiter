@@ -26,6 +26,25 @@ fun raisesLimit(previous: LimitConfig, next: LimitConfig): Boolean =
         weeklyCapacity(next) > weeklyCapacity(previous)
     }
 
+/** 매일 새벽 4시에 돌아가는 기본 한도 — 오늘만 올려둔 게 있으면 그 원래 한도, 아니면 지금 한도. */
+val Settings.defaultLimit: LimitConfig
+    get() = limitBase.takeIf { limitBoostDate != null } ?: limit
+
+/** "오늘만 올리기" 칸이 보여주는 값: 방식에 맞는 칸 하나(요일별이면 [todayIndex] 요일). */
+fun LimitConfig.todayMinutes(todayIndex: Int): Int = when (frequency) {
+    LimitFrequency.DAILY -> dailyLimitMinutes
+    LimitFrequency.WEEKLY -> weeklyLimitMinutes
+    LimitFrequency.BY_DAY -> byDayMinutes.getOrElse(todayIndex) { dailyLimitMinutes }
+}
+
+/** "오늘만 올리기" 칸에 적은 값을 넣은 한도. */
+fun LimitConfig.withTodayMinutes(minutes: Int, todayIndex: Int): LimitConfig = when (frequency) {
+    LimitFrequency.DAILY -> copy(dailyLimitMinutes = minutes)
+    LimitFrequency.WEEKLY -> copy(weeklyLimitMinutes = minutes)
+    LimitFrequency.BY_DAY ->
+        copy(byDayMinutes = byDayMinutes.mapIndexed { index, value -> if (index == todayIndex) minutes else value })
+}
+
 /** 날짜가 지난 상향을 원래 한도로 되돌린 설정. 지나지 않았거나 상향이 없으면 그대로. */
 fun Settings.withExpiredBoostReverted(todayKey: String): Settings {
     val boostDate = limitBoostDate ?: return this

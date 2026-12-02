@@ -76,7 +76,9 @@ import com.tubelimiter.app.limit.HardcoreViolation
 import com.tubelimiter.app.limit.LimitFrequency
 import com.tubelimiter.app.limit.ScheduleWindow
 import com.tubelimiter.app.limit.UNLIMITED_MINUTES
+import com.tubelimiter.app.limit.defaultLimit
 import com.tubelimiter.app.limit.minutesToMillis
+import com.tubelimiter.app.limit.todayMinutes
 import com.tubelimiter.app.locale.AppLanguage
 import com.tubelimiter.app.ui.components.ChipGroup
 import com.tubelimiter.app.ui.components.HelperText
@@ -118,6 +120,10 @@ fun SettingsScreen(
     onDailyLimitChange: (Int) -> Unit,
     onByDayChange: (Int, Int) -> Unit,
     onWeeklyLimitChange: (Int) -> Unit,
+    /** 오늘(실효 날짜)의 요일 번호, 일요일 = 0. "오늘만 올리기" 칸이 요일별 모드에서 쓴다. */
+    todayDayIndex: Int,
+    /** "오늘만 올리기" — 내일 새벽 4시에 기본 한도로 돌아간다. */
+    onTodayLimitChange: (Int) -> Unit,
     onSessionWindowChange: (Int) -> Unit,
     /** 감량 목표 시작(목표 분, 주 수) / 취소. 오늘 날짜 기준 계산은 화면이 아니라 호출자가 한다. */
     onStartTaper: (Int, Int) -> Unit,
@@ -211,21 +217,23 @@ fun SettingsScreen(
                 onSelect = onFrequencyChange,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (settings.limit.frequency == LimitFrequency.WEEKLY) {
+            // 한도 칸은 기본 한도(매일 새벽 4시에 돌아갈 값)다. 오늘만 올려둔 게 있어도 기본값을 보여준다.
+            val defaults = settings.defaultLimit
+            if (defaults.frequency == LimitFrequency.WEEKLY) {
                 SubHeading(stringResource(R.string.settings_weekly_limit))
                 HelperText(stringResource(R.string.settings_weekly_limit_hint))
                 DurationEntryField(
-                    label = stringResource(R.string.settings_minutes_entry_daily),
-                    minutes = settings.limit.weeklyLimitMinutes,
+                    label = stringResource(R.string.settings_default_limit_entry),
+                    minutes = defaults.weeklyLimitMinutes,
                     unlimitedValue = 0,
                     onCommit = onWeeklyLimitChange,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else if (settings.limit.frequency == LimitFrequency.DAILY) {
+            } else if (defaults.frequency == LimitFrequency.DAILY) {
                 SubHeading(stringResource(R.string.settings_daily_limit))
                 DurationEntryField(
-                    label = stringResource(R.string.settings_minutes_entry_daily),
-                    minutes = settings.limit.dailyLimitMinutes,
+                    label = stringResource(R.string.settings_default_limit_entry),
+                    minutes = defaults.dailyLimitMinutes,
                     unlimitedValue = 0,
                     onCommit = onDailyLimitChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -236,11 +244,21 @@ fun SettingsScreen(
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     DayLimitEditor(
                         dayLabel = label,
-                        minutes = settings.limit.byDayMinutes.getOrElse(index) { 0 },
+                        minutes = defaults.byDayMinutes.getOrElse(index) { 0 },
                         onChange = { onByDayChange(index, it) },
                     )
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SubHeading(stringResource(R.string.settings_today_limit))
+            HelperText(stringResource(R.string.settings_today_limit_hint))
+            DurationEntryField(
+                label = stringResource(R.string.settings_today_limit_entry),
+                minutes = settings.limit.todayMinutes(todayDayIndex),
+                unlimitedValue = if (settings.limit.frequency == LimitFrequency.BY_DAY) UNLIMITED_MINUTES else 0,
+                onCommit = onTodayLimitChange,
+                modifier = Modifier.fillMaxWidth(),
+            )
             HelperText(stringResource(R.string.settings_limit_boost_hint))
         }
 
@@ -573,10 +591,10 @@ private fun TaperCard(
             return@SectionCard
         }
         HelperText(stringResource(R.string.settings_taper_intro))
-        val current = if (settings.limit.frequency == LimitFrequency.WEEKLY) {
-            settings.limit.weeklyLimitMinutes
+        val current = if (settings.defaultLimit.frequency == LimitFrequency.WEEKLY) {
+            settings.defaultLimit.weeklyLimitMinutes
         } else {
-            settings.limit.dailyLimitMinutes
+            settings.defaultLimit.dailyLimitMinutes
         }
         // 대신 정해주는 값은 없다 — 목표는 지금 한도에서 시작하고 기간은 직접 적는다.
         var target by remember(current) { mutableStateOf(current) }
@@ -1154,6 +1172,8 @@ private fun SettingsScreenPreview() {
             onDailyLimitChange = {},
             onByDayChange = { _, _ -> },
             onWeeklyLimitChange = {},
+            todayDayIndex = 1,
+            onTodayLimitChange = {},
             onSessionWindowChange = {},
             onStartTaper = { _, _ -> },
             onCancelTaper = {},

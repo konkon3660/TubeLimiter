@@ -614,7 +614,22 @@
           </div>
           <div class="input-hint" data-i18n="options_by_day_hint"></div>
         </div>
-        <div class="input-hint" data-i18n="options_limit_boost_hint"></div>
+        <div style="margin-top: 16px">
+          <div class="field-row">
+            <label for="todayLimitInput" data-i18n="options_today_limit_label"></label>
+            <input type="text" id="todayLimitInput" class="duration-input" autocomplete="off" />
+          </div>
+          <div class="input-hint" data-i18n="options_today_limit_hint"></div>
+          <button
+            type="button"
+            id="todayLimitButton"
+            class="btn-secondary"
+            style="margin-top: 8px; width: auto"
+            data-i18n="options_today_limit_button"
+          ></button>
+          <div class="input-hint" id="todayLimitStatus"></div>
+        </div>
+        <div class="input-hint" style="margin-top: 12px" data-i18n="options_limit_boost_hint"></div>
         <div class="field-row" style="margin-top: 14px">
           <label for="shortsLimitInput" data-i18n="options_shorts_limit_label"></label>
           <input type="text" id="shortsLimitInput" class="duration-input" autocomplete="off" />

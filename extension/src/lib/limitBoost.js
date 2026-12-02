@@ -52,6 +52,44 @@ export function switchLimitMode(settings, mode) {
   return next;
 }
 
+/**
+ * 매일 새벽 4시에 돌아가는 기본 한도를 얹은 설정 — 오늘만 올려둔 게 있으면 그 원래 한도, 아니면 지금 한도.
+ * 안드로이드 LimitBoost.kt defaultLimit.
+ */
+export function defaultLimit(settings) {
+  return settings?.limit_boost_date && settings?.limit_base
+    ? { ...settings, ...pickLimit(settings.limit_base) }
+    : settings;
+}
+
+/** "오늘만 올리기" 칸이 보여주는 값(분): 방식에 맞는 칸 하나(요일별이면 dayIndex 요일). */
+export function todayLimitMinutes(settings, dayIndex) {
+  switch (settings?.daily_limit_reset_frequency) {
+    case 'weekly':
+      return (settings.weekly_limit_ms || 0) / 60000;
+    case 'by_day':
+      return (
+        settings.daily_limit_by_day?.[String(dayIndex)] ?? (settings.daily_limit_ms || 0) / 60000
+      );
+    default:
+      return (settings?.daily_limit_ms || 0) / 60000;
+  }
+}
+
+/** "오늘만 올리기" 칸에 적은 값을 넣는 한도 패치. 안드로이드 withTodayMinutes. */
+export function todayLimitPatch(settings, minutes, dayIndex) {
+  switch (settings?.daily_limit_reset_frequency) {
+    case 'weekly':
+      return { weekly_limit_ms: minutes * 60000 };
+    case 'by_day':
+      return {
+        daily_limit_by_day: { ...(settings.daily_limit_by_day || {}), [String(dayIndex)]: minutes }
+      };
+    default:
+      return { daily_limit_ms: minutes * 60000 };
+  }
+}
+
 /** 날짜가 지난 상향을 원래 한도로 되돌린 설정. 지나지 않았거나 상향이 없으면 그대로 돌려준다. */
 export function revertExpiredBoost(settings, today) {
   const date = settings?.limit_boost_date;

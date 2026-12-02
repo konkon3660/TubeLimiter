@@ -73,7 +73,10 @@ class ScreenshotTest {
     fun settingsWeekly() = shoot("settings-weekly") {
         SettingsPage(
             Settings(
-                limit = LimitConfig(weeklyLimitMinutes = 2000, frequency = LimitFrequency.WEEKLY),
+                // 기본 14시간에 오늘만 20시간으로 올려둔 상태 — 두 칸이 다른 값을 보여야 한다.
+                limit = LimitConfig(weeklyLimitMinutes = 1200, frequency = LimitFrequency.WEEKLY),
+                limitBase = LimitConfig(weeklyLimitMinutes = 840, frequency = LimitFrequency.WEEKLY),
+                limitBoostDate = "2026-12-01",
                 sessionLimitMinutes = 90,
                 sessionWindowMinutes = 300,
                 hardcoreMode = true,
@@ -91,10 +94,10 @@ class ScreenshotTest {
 
     @Test
     fun raiseDialog() = shoot("raise-dialog") {
-        // 대화상자 창은 Robolectric에서 idle이 안 돼서 본문만 그린다. 끈 상태·켠 상태 둘 다.
+        // 대화상자 창은 Robolectric에서 idle이 안 돼서 본문만 그린다. 기본 한도·오늘만 둘 다.
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-            RaiseReasonFields("주간으로 관리", {}, keep = false, onKeepChange = {})
-            RaiseReasonFields("", {}, keep = true, onKeepChange = {})
+            RaiseReasonFields("주간으로 관리", {}, asDefault = true)
+            RaiseReasonFields("", {}, asDefault = false)
         }
     }
 
@@ -166,6 +169,8 @@ class ScreenshotTest {
             onDailyLimitChange = {},
             onByDayChange = { _, _ -> },
             onWeeklyLimitChange = {},
+            todayDayIndex = 1,
+            onTodayLimitChange = {},
             onSessionWindowChange = {},
             onStartTaper = { _, _ -> },
             onCancelTaper = {},

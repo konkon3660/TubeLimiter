@@ -58,21 +58,64 @@ class LimitRaiseTest {
         assertEquals(1, again.limitRaiseLog.size)
     }
 
+    private fun defaultTo(minutes: Int): (Settings) -> Settings =
+        { it.copy(limit = it.defaultLimit.copy(dailyLimitMinutes = minutes)) }
+
+    /** 30분 기본에 오늘만 60분으로 올라가 있는 상태. */
+    private fun raisedForToday(): Settings = settleSettings(
+        (planSettingsEdit(base, raiseTo(60), today, now, "오늘만") as SettingsEditPlan.Save).next,
+        today,
+        now + LIMIT_RAISE_DELAY_MILLIS,
+    )
+
     @Test
-    fun `a raise kept as the default stays after the day ends`() {
-        val boosted = settleSettings(
-            (planSettingsEdit(base, raiseTo(60), today, now, "오늘만") as SettingsEditPlan.Save).next,
-            today,
-            now + LIMIT_RAISE_DELAY_MILLIS,
+    fun `editing the default under today's raise keeps today and changes where it returns`() {
+        val boosted = raisedForToday()
+        assertEquals(30, boosted.defaultLimit.dailyLimitMinutes)
+        // 오늘 60분 안쪽이라 이유도 대기도 없다.
+        val edited = (planSettingsEdit(boosted, defaultTo(45), today, now, null, asDefault = true) as SettingsEditPlan.Save).next
+        assertEquals(60, edited.limit.dailyLimitMinutes)
+        assertEquals(45, edited.defaultLimit.dailyLimitMinutes)
+        assertEquals(45, settleSettings(edited, "2026-11-28", now).limit.dailyLimitMinutes)
+        // 하드코어 중에는 내일부터 느슨해지는 것도 막는다.
+        val locked = planSettingsEdit(boosted.copy(hardcoreMode = true), defaultTo(45), today, now, null, asDefault = true)
+        assertTrue(locked is SettingsEditPlan.Rejected)
+    }
+
+    @Test
+    fun `raising the default past today waits ten minutes and then stays`() {
+        val boosted = raisedForToday()
+        assertEquals(
+            SettingsEditPlan.NeedsRaiseReason,
+            planSettingsEdit(boosted, defaultTo(500), today, now, null, asDefault = true),
         )
-        // 오늘만 올려둔 위에 기본값으로 올리면 돌아갈 원래 한도가 사라진다.
-        val queued = (planSettingsEdit(boosted, raiseTo(500), today, now + LIMIT_RAISE_DELAY_MILLIS, "주간으로", keepRaise = true) as SettingsEditPlan.Save).next
+        val queued = (planSettingsEdit(boosted, defaultTo(500), today, now, "주간으로", asDefault = true) as SettingsEditPlan.Save).next
         assertTrue(queued.limitRaiseRequest!!.keep)
+        assertEquals(60, queued.limit.dailyLimitMinutes)
         val applied = settleSettings(queued, today, now + 2 * LIMIT_RAISE_DELAY_MILLIS)
         assertEquals(500, applied.limit.dailyLimitMinutes)
         assertNull(applied.limitBoostDate)
         assertNull(applied.limitBase)
         assertEquals(500, settleSettings(applied, "2026-11-28", now + 2 * LIMIT_RAISE_DELAY_MILLIS).limit.dailyLimitMinutes)
+    }
+
+    @Test
+    fun `lowering the default applies at once and ends today's raise when it is not above it`() {
+        val edited = (planSettingsEdit(raisedForToday(), defaultTo(60), today, now, null, asDefault = true) as SettingsEditPlan.Save).next
+        assertEquals(60, edited.limit.dailyLimitMinutes)
+        assertNull(edited.limitBoostDate)
+        assertNull(edited.limitBase)
+        val lowered = (planSettingsEdit(base, defaultTo(20), today, now, null, asDefault = true) as SettingsEditPlan.Save).next
+        assertEquals(20, lowered.limit.dailyLimitMinutes)
+    }
+
+    @Test
+    fun `the today field edits only the field for the mode`() {
+        val weekly = LimitConfig(weeklyLimitMinutes = 840, frequency = LimitFrequency.WEEKLY)
+        assertEquals(1200, weekly.withTodayMinutes(1200, 2).weeklyLimitMinutes)
+        val byDay = LimitConfig(byDayMinutes = List(7) { 60 }, frequency = LimitFrequency.BY_DAY)
+        assertEquals(listOf(60, 60, 90, 60, 60, 60, 60), byDay.withTodayMinutes(90, 2).byDayMinutes)
+        assertEquals(90, byDay.withTodayMinutes(90, 2).todayMinutes(2))
     }
 
     @Test

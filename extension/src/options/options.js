@@ -39,7 +39,13 @@ import { applyI18n, formatDuration, formatDurationInput, t, tCount } from '../li
 import { parseDurationMinutes } from '../lib/duration.js';
 import { addDaysToDate, getTodayDate } from '../lib/time.js';
 import { scheduledMinutes, startTaper } from '../lib/taper.js';
-import { revertExpiredBoost, switchLimitMode } from '../lib/limitBoost.js';
+import {
+  defaultLimit,
+  revertExpiredBoost,
+  switchLimitMode,
+  todayLimitMinutes,
+  todayLimitPatch
+} from '../lib/limitBoost.js';
 import { DEFAULT_SESSION_WINDOW_MINUTES } from '../lib/sessionWindow.js';
 
 applyI18n();
@@ -176,6 +182,8 @@ function applyLimitLockState(locked) {
   limitModeSelect.disabled = locked;
   document.getElementById('dailyLimitInput').disabled = locked;
   document.getElementById('weeklyLimitInput').disabled = locked;
+  document.getElementById('todayLimitInput').disabled = locked;
+  document.getElementById('todayLimitButton').disabled = locked;
   document.getElementById('sessionLimitInput').disabled = locked;
   document.getElementById('sessionWindowInput').disabled = locked;
   // Shorts 한도도 같은 잠금에 걸린다. 여기서 빠뜨리면 하드코어 모드 중에 Shorts 한도만
@@ -237,13 +245,13 @@ async function notifyBackground() {
  *
  * @returns {Promise<{ok: boolean, offline?: boolean, violations?: Array, error?: object}>}
  */
-async function persistSettings(patch, raiseReason = null, keepRaise = false) {
+async function persistSettings(patch, raiseReason = null, asDefault = false) {
   const plan = planSettingsSave({
     accessState,
     current: currentSettings,
     patch,
     raiseReason,
-    keepRaise
+    asDefault
   });
   if (plan.action === 'needsReason') return { ok: false, needsReason: true };
   if (plan.action === 'blocked') return { ok: false, violations: plan.violations };
@@ -706,7 +714,13 @@ document.getElementById('addScheduleButton').addEventListener('click', () => {
 
 function fillForm(loaded) {
   // 어제 올린 한도는 되돌린 값으로 보여준다. 옛 값을 그대로 띄우면 저장 한 번에 상향이 다시 잡힌다.
-  const settings = revertExpiredBoost(loaded, getTodayDate());
+  const current = revertExpiredBoost(loaded, getTodayDate());
+  // 한도 칸은 기본 한도를, "오늘 한도" 칸은 지금(오늘만 올린 것 포함) 한도를 보여준다.
+  const settings = defaultLimit(current);
+  document.getElementById('todayLimitInput').value = formatDurationInput(
+    todayLimitMinutes(current, todayDayIndex()),
+    current.daily_limit_reset_frequency === 'by_day' ? -1 : null
+  );
   const mode = LIMIT_MODES.includes(settings.daily_limit_reset_frequency)
     ? settings.daily_limit_reset_frequency
     : 'daily';
@@ -847,7 +861,8 @@ document.getElementById('saveButton').addEventListener('click', async () => {
   // 하드코어 잠금은 입력 disabled가 아니라 **저장 직전 판정**이 최종 관문이다(온라인·오프라인
   // 공통). 화면에서 가리는 것만으로는 다른 탭에 열어둔 옛 옵션 페이지나 갱신 전 상태로 저장하는
   // 경로가 남는다 — 판정은 persistSettings 안의 planSettingsSave가 한다.
-  let result = await persistSettings(settings);
+  // 한도 칸은 기본 한도다(매일 새벽 4시에 돌아갈 값). 오늘만 더 보는 건 아래 "오늘만 올리기".
+  let result = await persistSettings(settings, null, true);
   // 한도를 올리는 저장은 이유를 받아야 한다(lib/limitRaise.js) — 10분 뒤에 적용된다.
   if (result.needsReason) {
     const reason = window.prompt(t('options_raise_reason_prompt'));
@@ -856,9 +871,7 @@ document.getElementById('saveButton').addEventListener('click', async () => {
       fillForm(currentSettings);
       return;
     }
-    // 오늘만 쓸지, 기본값으로 계속 쓸지 — 기본 한도를 올릴 방법이 없으면 정한 값이 매일 새벽 되돌아간다.
-    const keep = window.confirm(t('options_raise_keep_confirm'));
-    result = await persistSettings(settings, reason, keep);
+    result = await persistSettings(settings, reason, true);
   }
   if (!result.ok) {
     statusEl.textContent = saveFailureText(result);
@@ -873,6 +886,47 @@ document.getElementById('saveButton').addEventListener('click', async () => {
 
   statusEl.textContent = result.offline ? t('options_saved_offline') : t('options_saved');
   setTimeout(() => (statusEl.textContent = ''), 2000);
+});
+
+/** 오늘(실효 날짜)의 요일 번호, 일요일 = 0. */
+function todayDayIndex() {
+  return new Date(`${getTodayDate()}T00:00:00`).getDay();
+}
+
+// 오늘만 올리기: 내일 새벽 4시에 기본 한도로 돌아간다(lib/limitBoost.js). 기본 한도 저장과 따로 둔다.
+document.getElementById('todayLimitButton').addEventListener('click', async () => {
+  if (accessState === ACCESS_STATE.signedOut) return;
+  const statusEl = document.getElementById('todayLimitStatus');
+  const current = revertExpiredBoost(currentSettings, getTodayDate());
+  let minutes;
+  try {
+    minutes = readDurationInput(
+      document.getElementById('todayLimitInput'),
+      current.daily_limit_reset_frequency === 'by_day' ? -1 : 0
+    );
+  } catch (e) {
+    statusEl.textContent = e.message;
+    return;
+  }
+  const patch = todayLimitPatch(current, minutes, todayDayIndex());
+  let result = await persistSettings(patch);
+  if (result.needsReason) {
+    const reason = window.prompt(t('options_today_raise_reason_prompt'));
+    if (!reason?.trim()) {
+      statusEl.textContent = '';
+      fillForm(currentSettings);
+      return;
+    }
+    result = await persistSettings(patch, reason);
+  }
+  if (!result.ok) {
+    statusEl.textContent = saveFailureText(result);
+    return;
+  }
+  fillForm(currentSettings);
+  statusEl.textContent = result.raiseQueued
+    ? t('options_raise_queued')
+    : t(result.offline ? 'options_saved_offline' : 'options_saved');
 });
 
 // --- 동기화 상태 / 진단 ---

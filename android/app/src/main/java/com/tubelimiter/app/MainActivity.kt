@@ -17,15 +17,13 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,13 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,6 +71,7 @@ import com.tubelimiter.app.limit.BlockInputs
 import com.tubelimiter.app.limit.HardcoreViolation
 import com.tubelimiter.app.limit.blockReason
 import com.tubelimiter.app.limit.computeLimitMillis
+import com.tubelimiter.app.limit.defaultLimit
 import com.tubelimiter.app.limit.effectiveEmergencyRemaining
 import com.tubelimiter.app.limit.endMillis
 import com.tubelimiter.app.limit.hardcoreCooldownRemainingMillis
@@ -85,6 +82,7 @@ import com.tubelimiter.app.limit.minutesToMillis
 import com.tubelimiter.app.limit.scheduledMinutes
 import com.tubelimiter.app.limit.startTaper
 import com.tubelimiter.app.limit.switchedTo
+import com.tubelimiter.app.limit.withTodayMinutes
 import com.tubelimiter.app.locale.AppLocales
 import com.tubelimiter.app.permission.AppPermission
 import com.tubelimiter.app.permission.PermissionChecker
@@ -112,6 +110,7 @@ import com.tubelimiter.app.ui.components.CollapsingTopBar
 import com.tubelimiter.app.ui.theme.Spacing
 import com.tubelimiter.app.ui.theme.TubeLimiterTheme
 import com.tubelimiter.app.usage.UsageStatsReader
+import com.tubelimiter.app.usage.dayIndex
 import com.tubelimiter.app.usage.effectiveDate
 import com.tubelimiter.app.usage.startOfEffectiveDayMillis
 import com.tubelimiter.app.usage.watchedPackages
@@ -219,13 +218,13 @@ fun AppRoot() {
     //
     // 한도를 올리는 편집은 이유를 받아야 저장된다(10분 뒤 적용 — limit/LimitRaise.kt). 관문이
     // NeedsRaiseReason을 돌려주면 그 편집을 쥐고 있다가 이유 대화상자에서 다시 보낸다.
-    var pendingRaise by remember { mutableStateOf<((Settings) -> Settings)?>(null) }
-    fun editSettings(raiseReason: String? = null, keepRaise: Boolean = false, transform: (Settings) -> Settings) {
+    var pendingRaise by remember { mutableStateOf<PendingRaise?>(null) }
+    fun editSettings(raiseReason: String? = null, asDefault: Boolean = false, transform: (Settings) -> Settings) {
         scope.launch {
-            when (val result = sync.saveSettings(transform, raiseReason, keepRaise)) {
+            when (val result = sync.saveSettings(transform, raiseReason, asDefault)) {
                 is SettingsSaveResult.Rejected -> hardcoreRejection = result.violations
                 SettingsSaveResult.Applied -> hardcoreRejection = emptyList()
-                SettingsSaveResult.NeedsRaiseReason -> pendingRaise = transform
+                SettingsSaveResult.NeedsRaiseReason -> pendingRaise = PendingRaise(transform, asDefault)
                 is SettingsSaveResult.RaiseQueued -> {
                     hardcoreRejection = emptyList()
                     Toast.makeText(context, R.string.raise_queued_toast, Toast.LENGTH_LONG).show()
@@ -427,11 +426,12 @@ fun AppRoot() {
         topBarState.contentOffset = 0f
     }
 
-    pendingRaise?.let { transform ->
+    pendingRaise?.let { raise ->
         RaiseReasonDialog(
-            onConfirm = { reason, keep ->
+            asDefault = raise.asDefault,
+            onConfirm = { reason ->
                 pendingRaise = null
-                editSettings(reason, keep, transform)
+                editSettings(reason, raise.asDefault, raise.transform)
             },
             onDismiss = { pendingRaise = null },
         )
@@ -617,15 +617,20 @@ fun AppRoot() {
                     // 변경은 전부 "지금 저장돼 있는 값 -> 저장하려는 값" 변환으로 넘긴다. 화면
                     // 스냅샷이 아니라 관문이 읽은 최신 값을 기준으로 판정·저장해야 낡은 값으로
                     // 덮어쓰는 일이 없다.
+                    // 한도 칸은 기본 한도(매일 새벽 4시에 돌아갈 값)를 바꾼다. 오늘만 더 보는 건 onTodayLimitChange.
                     onDailyLimitChange = { minutes ->
-                        editSettings { it.copy(limit = it.limit.copy(dailyLimitMinutes = minutes)) }
+                        editSettings(asDefault = true) { it.copy(limit = it.defaultLimit.copy(dailyLimitMinutes = minutes)) }
                     },
                     onByDayChange = { index, minutes ->
-                        editSettings { current ->
-                            val updated = current.limit.byDayMinutes.toMutableList()
+                        editSettings(asDefault = true) { current ->
+                            val updated = current.defaultLimit.byDayMinutes.toMutableList()
                             if (index in updated.indices) updated[index] = minutes
-                            current.copy(limit = current.limit.copy(byDayMinutes = updated))
+                            current.copy(limit = current.defaultLimit.copy(byDayMinutes = updated))
                         }
+                    },
+                    todayDayIndex = dayIndex(today),
+                    onTodayLimitChange = { minutes ->
+                        editSettings { it.copy(limit = it.limit.withTodayMinutes(minutes, dayIndex(today))) }
                     },
                     onSessionWindowChange = { minutes -> editSettings { it.copy(sessionWindowMinutes = minutes) } },
                     onStartTaper = { target, weeks ->
@@ -639,10 +644,10 @@ fun AppRoot() {
                     },
                     onSessionLimitChange = { minutes -> editSettings { it.copy(sessionLimitMinutes = minutes) } },
                     onWeeklyLimitChange = { minutes ->
-                        editSettings { it.copy(limit = it.limit.copy(weeklyLimitMinutes = minutes)) }
+                        editSettings(asDefault = true) { it.copy(limit = it.defaultLimit.copy(weeklyLimitMinutes = minutes)) }
                     },
                     onFrequencyChange = { frequency ->
-                        editSettings { it.copy(limit = it.limit.switchedTo(frequency)) }
+                        editSettings(asDefault = true) { it.copy(limit = it.defaultLimit.switchedTo(frequency)) }
                     },
                     onEmergencyAllowanceChange = { count -> editSettings { it.copy(emergencyAllowance = count) } },
                     onEmergencyResetChange = { frequency ->
@@ -718,20 +723,22 @@ fun AppRoot() {
     }
 }
 
+/** 이유 대화상자를 띄운 채 쥐고 있는 편집. [asDefault]면 기본 한도 칸에서 올린 것이다. */
+private class PendingRaise(val transform: (Settings) -> Settings, val asDefault: Boolean)
+
 /**
- * 한도를 올리기 전에 이유를 한 줄 받는다. 비워 두면 올릴 수 없다. 오늘만 쓸지, 기본값으로 계속 쓸지도
- * 여기서 고른다 — 기본 한도를 올릴 방법이 없으면 사용자가 정한 값이 매일 새벽 되돌아간다.
+ * 한도를 올리기 전에 이유를 한 줄 받는다. 비워 두면 올릴 수 없다. 기본 한도로 올리는지 오늘만 올리는지는
+ * 어느 칸에 적었는지로 이미 정해져 있고, 여기서는 그걸 알려주기만 한다.
  */
 @Composable
-internal fun RaiseReasonDialog(onConfirm: (reason: String, keep: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun RaiseReasonDialog(asDefault: Boolean, onConfirm: (reason: String) -> Unit, onDismiss: () -> Unit) {
     var reason by remember { mutableStateOf("") }
-    var keep by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.raise_reason_title)) },
-        text = { RaiseReasonFields(reason, { reason = it.take(120) }, keep, { keep = it }) },
+        text = { RaiseReasonFields(reason, { reason = it.take(120) }, asDefault) },
         confirmButton = {
-            TextButton(onClick = { onConfirm(reason, keep) }, enabled = reason.isNotBlank()) {
+            TextButton(onClick = { onConfirm(reason) }, enabled = reason.isNotBlank()) {
                 Text(stringResource(R.string.raise_reason_confirm))
             }
         },
@@ -743,9 +750,9 @@ internal fun RaiseReasonDialog(onConfirm: (reason: String, keep: Boolean) -> Uni
 
 /** [RaiseReasonDialog]의 본문. 대화상자 창 없이 그릴 수 있게 떼어 둔다(ui/ScreenshotTest). */
 @Composable
-internal fun RaiseReasonFields(reason: String, onReasonChange: (String) -> Unit, keep: Boolean, onKeepChange: (Boolean) -> Unit) {
-    Column {
-        Text(stringResource(R.string.raise_reason_hint))
+internal fun RaiseReasonFields(reason: String, onReasonChange: (String) -> Unit, asDefault: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(stringResource(if (asDefault) R.string.raise_reason_hint_default else R.string.raise_reason_hint_today))
         OutlinedTextField(
             value = reason,
             onValueChange = onReasonChange,
@@ -753,23 +760,6 @@ internal fun RaiseReasonFields(reason: String, onReasonChange: (String) -> Unit,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = Spacing.sm)
-                .toggleable(value = keep, role = Role.Checkbox, onValueChange = onKeepChange),
-        ) {
-            Checkbox(checked = keep, onCheckedChange = null)
-            Column(modifier = Modifier.padding(start = Spacing.sm)) {
-                Text(stringResource(R.string.raise_reason_keep), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    stringResource(if (keep) R.string.raise_reason_keep_on else R.string.raise_reason_keep_off),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }
 

@@ -8,7 +8,7 @@ import java.time.LocalDate
  * 취소할 수 있다. 내리는 건 지금처럼 바로 적용된다.
  *
  * 충동은 보통 몇 분이면 꺼지는데, 예전에는 누르는 순간 한도가 풀렸다. 적용된 올리기는 그날만
- * 유지되거나([planLimitBoost]), 요청할 때 [LimitRaiseRequest.keep]을 고르면 새 기본 한도가 된다. 이유는 [Settings.limitRaiseLog]에 쌓여 주간 리포트에 나온다.
+ * 유지되거나([planLimitBoost]), 기본 한도 칸에서 올린 거면([LimitRaiseRequest.keep]) 새 기본 한도가 된다. 이유는 [Settings.limitRaiseLog]에 쌓여 주간 리포트에 나온다.
  * 확장 `lib/limitRaise.js`와 같은 규칙.
  */
 
@@ -16,8 +16,8 @@ const val LIMIT_RAISE_DELAY_MILLIS = 10 * 60 * 1000L
 const val LIMIT_RAISE_LOG_CAPACITY = 30
 
 /**
- * 기다리는 중인 올리기. [limit]은 적용될 한도 전체다. [keep]이면 적용된 뒤 그대로 기본 한도가 되고, 아니면
- * 그날만 쓰고 원래 한도로 돌아간다.
+ * 기다리는 중인 올리기. [limit]은 적용될 한도 전체다. [keep]이면(기본 한도 칸에서 올림) 적용된 뒤 그대로
+ * 기본 한도가 되고, 아니면(오늘만 올리기) 그날만 쓰고 기본 한도로 돌아간다.
  */
 data class LimitRaiseRequest(
     val limit: LimitConfig,
@@ -48,6 +48,11 @@ sealed interface SettingsEditPlan {
  * 순서가 계약이다: (1) 지난 상향·끝난 대기를 먼저 정리하고, (2) 그 위에 편집을 얹은 뒤, (3) 하드코어를
  * **요청한 값 그대로** 판정한다 — 막힐 올리기에 이유를 적게 하거나 10분 기다리게 하지 않는다. (4)
  * 올리기면 이유를 요구하고, (5) 한도는 그대로 두고 요청만 남기고, (6) 오늘만 표식을 붙인다.
+ *
+ * [asDefault]면 [transform]이 만든 한도는 **기본 한도**다(매일 새벽 4시에 돌아갈 값). 지금 한도보다 올라가면
+ * 똑같이 이유·10분을 거쳐 기본값이 되고, 아니면 바로 기본값이 된다. 오늘만 올려둔 한도가 새 기본값보다 아직
+ * 느슨하면 오늘은 그대로 두고 돌아갈 값만 바꾼다 — 오늘 한도는 이미 이유·10분을 거친 값이라, 그 안쪽에서
+ * 기본값을 바꿔도 지금 더 볼 수 있게 되는 건 없다.
  */
 fun planSettingsEdit(
     stored: Settings,
@@ -55,25 +60,39 @@ fun planSettingsEdit(
     todayKey: String,
     nowMillis: Long,
     raiseReason: String?,
-    keepRaise: Boolean = false,
+    asDefault: Boolean = false,
 ): SettingsEditPlan {
     val current = settleSettings(stored, todayKey, nowMillis)
     val edited = transform(current)
     val check = isHardcoreChangeAllowed(current, edited)
     if (!check.allowed) return SettingsEditPlan.Rejected(check.violations)
+    // 기본 한도는 오늘 한도가 아니라 지금 기본값과도 견준다 — 하드코어 중에 내일부터 느슨해지는 것도 막는다.
+    if (asDefault) {
+        val againstDefault = isHardcoreChangeAllowed(current.copy(limit = current.defaultLimit), edited)
+        if (!againstDefault.allowed) return SettingsEditPlan.Rejected(againstDefault.violations)
+    }
 
     val raising = raisesLimit(current.limit, edited.limit)
     if (raising && raiseReason.isNullOrBlank()) return SettingsEditPlan.NeedsRaiseReason
 
-    val queued = if (raising) {
-        edited.copy(
+    if (raising) {
+        val queued = edited.copy(
             limit = current.limit,
-            limitRaiseRequest = LimitRaiseRequest(edited.limit, raiseReason.orEmpty().trim(), nowMillis, keepRaise),
+            limitRaiseRequest = LimitRaiseRequest(edited.limit, raiseReason.orEmpty().trim(), nowMillis, keep = asDefault),
         )
-    } else {
-        edited
+        return SettingsEditPlan.Save(planLimitBoost(current, queued, todayKey), raiseQueued = true)
     }
-    return SettingsEditPlan.Save(planLimitBoost(current, queued, todayKey), raiseQueued = raising)
+    if (!asDefault) return SettingsEditPlan.Save(planLimitBoost(current, edited, todayKey), raiseQueued = false)
+
+    val keepsToday = current.limitBoostDate != null &&
+        current.limit.frequency == edited.limit.frequency &&
+        raisesLimit(edited.limit, current.limit)
+    val next = if (keepsToday) {
+        edited.copy(limit = current.limit, limitBase = edited.limit, limitBoostDate = current.limitBoostDate)
+    } else {
+        edited.copy(limitBoostDate = null, limitBase = null)
+    }
+    return SettingsEditPlan.Save(next, raiseQueued = false)
 }
 
 /**

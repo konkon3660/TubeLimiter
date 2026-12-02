@@ -7,7 +7,8 @@
 //   node tools/preview.mjs popup --height=900    (팝업 전체 길이를 보고 싶을 때)
 //   node tools/preview.mjs popup --theme=light   (기본은 dark — 둘 다 볼 것)
 //
-// 시나리오: default(하드코어·연속 시청 30분 중 20분), weekly(주간 2000분 한도), blocked(연속 시청 다 씀).
+// 시나리오: default(하드코어·연속 시청 30분 중 20분), weekly(주간 2000분 한도), raised(주간 기본 14시간에
+// 오늘만 20시간), blocked(연속 시청 다 씀).
 // Chrome 경로는 CHROME_PATH로 바꿀 수 있다. 먼저 dist를 새로 빌드한다.
 
 import { createServer } from 'node:http';
@@ -62,6 +63,24 @@ const SCENARIOS = {
     todayMs: 95 * MIN,
     sessionUsedMs: 40 * MIN
   },
+  // 주간 기본 14시간에 오늘만 20시간으로 올려둔 상태 — 기본 한도 칸과 오늘 한도 칸이 다른 값을 보여야 한다.
+  raised: {
+    settings: {
+      daily_limit_reset_frequency: 'weekly',
+      weekly_limit_ms: 1200 * MIN,
+      limit_base: {
+        daily_limit_ms: 120 * MIN,
+        weekly_limit_ms: 840 * MIN,
+        daily_limit_by_day: {},
+        daily_limit_reset_frequency: 'weekly'
+      },
+      session_limit_minutes: 120,
+      session_window_minutes: 300
+    },
+    boostToday: true,
+    todayMs: 95 * MIN,
+    sessionUsedMs: 40 * MIN
+  },
   blocked: {
     settings: { daily_limit_ms: 120 * MIN, session_limit_minutes: 30, session_window_minutes: 180 },
     todayMs: 60 * MIN,
@@ -91,6 +110,7 @@ const stub = `
     emergency_config: { dailyUses: 3, resetFrequency: 'daily' }, alarm_interval_minutes: 0,
     alarm_milestones_enabled: true, hardcore_mode: true, hardcore_disable_requested_at: null, scheduled_blocks: []
   }, FIXTURE.settings);
+  if (FIXTURE.boostToday) settings.limit_boost_date = today;
   const store = {
     ['sb-${supabaseRef}-auth-token']: JSON.stringify({
       access_token: 'preview', token_type: 'bearer', expires_in: 3600,

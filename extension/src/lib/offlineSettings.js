@@ -19,7 +19,7 @@
 // 오프라인 편집 상태로 남는다.
 
 import { isHardcoreChangeAllowed } from './hardcoreLock.js';
-import { LIMIT_FIELDS, pickLimit, planLimitBoost } from './limitBoost.js';
+import { LIMIT_FIELDS, defaultLimit, pickLimit, planLimitBoost } from './limitBoost.js';
 import { settleSettings } from './limitRaise.js';
 import { raisesLimit } from './hardcoreLock.js';
 import { getTodayDate } from './time.js';
@@ -274,15 +274,22 @@ export function planSettingsSave({
   today = getTodayDate(),
   nowMs = Date.now(),
   raiseReason = null,
-  keepRaise = false
+  asDefault = false
 }) {
   // 순서가 계약이다(안드로이드 limit/LimitRaise.kt planSettingsEdit와 같다): (1) 지난 상향·끝난 대기를
   // 먼저 정리하고, (2) 편집을 얹고, (3) 하드코어를 요청한 값 그대로 판정하고(막힐 올리기에 이유를
   // 묻지 않게), (4) 올리기면 이유를 요구하고, (5) 한도는 그대로 두고 10분 뒤 적용할 요청만 남기고,
   // (6) 오늘만 표식을 붙인다.
+  //
+  // asDefault면 patch의 한도는 **기본 한도**다(매일 새벽 4시에 돌아갈 값). 지금 한도보다 올라가면 똑같이
+  // 이유·10분을 거쳐 기본값이 되고, 아니면 바로 기본값이 된다. 오늘만 올려둔 한도가 새 기본값보다 아직
+  // 느슨하면 오늘은 그대로 두고 돌아갈 값만 바꾼다 — 오늘 한도는 이미 이유·10분을 거친 값이라 그 안쪽에서
+  // 기본값을 바꿔도 지금 더 볼 수 있게 되는 건 없다.
   const base = settleSettings(current || {}, today, nowMs);
   const merged = { ...base, ...(patch || {}) };
-  const check = isHardcoreChangeAllowed(base, merged);
+  let check = isHardcoreChangeAllowed(base, merged);
+  // 기본 한도는 지금 기본값과도 견준다 — 하드코어 중에 내일부터 느슨해지는 것도 막는다.
+  if (check.allowed && asDefault) check = isHardcoreChangeAllowed(defaultLimit(base), merged);
   if (!check.allowed) {
     return {
       action: 'blocked',
@@ -305,18 +312,27 @@ export function planSettingsSave({
           reason: raiseReason.trim(),
           requested_at: nowMs,
           // 적용된 뒤 기본 한도로 남길지(아니면 그날만). lib/limitRaise.js settleRaise.
-          keep: Boolean(keepRaise)
+          keep: Boolean(asDefault)
         }
       }
     : merged;
-  const boost = planLimitBoost(base, queued, today);
-  const next = { ...queued, ...boost };
+  const keepsToday =
+    !raising &&
+    asDefault &&
+    Boolean(base.limit_boost_date) &&
+    (base.daily_limit_reset_frequency || 'daily') ===
+      (merged.daily_limit_reset_frequency || 'daily') &&
+    raisesLimit(merged, base);
+  let boost;
+  if (raising || !asDefault) boost = planLimitBoost(base, queued, today);
+  else if (keepsToday)
+    boost = { limit_boost_date: base.limit_boost_date, limit_base: pickLimit(merged) };
+  else boost = { limit_boost_date: null, limit_base: null };
+  const next = { ...queued, ...(keepsToday ? pickLimit(base) : {}), ...boost };
 
   const fullPatch = { ...(patch || {}), ...boost };
-  if (raising) {
-    Object.assign(fullPatch, pickLimit(base));
-    fullPatch.limit_raise_request = next.limit_raise_request;
-  }
+  if (raising || keepsToday) Object.assign(fullPatch, pickLimit(base));
+  if (raising) fullPatch.limit_raise_request = next.limit_raise_request;
   // 정리 단계에서 바뀐 값(되돌린 한도, 적용된 올리기)도 이번 저장에 실어 보낸다.
   if (base !== current) {
     for (const field of [...LIMIT_FIELDS, 'limit_raise_request', 'limit_raise_log']) {

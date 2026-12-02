@@ -7,7 +7,7 @@
 UI를 건드린 변경은 **스크린샷을 직접 열어 보기 전에는 끝난 게 아니다.** 테스트·린트 통과는 화면이 멀쩡하다는 뜻이 아니다. "다 됐다"고 한 뒤 UI가 깨져 있던 일이 여러 번 있었다.
 
 1. 찍는다
-   - 확장: `cd extension && node tools/preview.mjs popup|options [--scenario=default|weekly|blocked] [--theme=light]` → `extension/tools/out/*.png` (기본 dark — light도 따로 찍는다)
+   - 확장: `cd extension && node tools/preview.mjs popup|options [--scenario=default|weekly|raised|blocked] [--theme=light]` → `extension/tools/out/*.png` (기본 dark — light도 따로 찍는다)
    - 앱: `cd android && ./gradlew :app:testDebugUnitTest --tests "*ScreenshotTest"` → `android/app/build/screenshots/*.png` (라이트·다크 둘 다 나온다)
    - 바꾼 화면·상태가 시나리오에 없으면 `tools/preview.mjs`의 `SCENARIOS`나 `ui/ScreenshotTest.kt`에 먼저 추가한다.
 2. Read로 PNG를 **열어 본다**. 라이트·다크 둘 다, 바꾼 화면 전부.

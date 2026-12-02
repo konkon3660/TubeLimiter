@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { LIMIT_RAISE_DELAY_MS, settleSettings } from '../src/lib/limitRaise.js';
 import { ACCESS_STATE, planSettingsSave } from '../src/lib/offlineSettings.js';
+import { defaultLimit, todayLimitMinutes, todayLimitPatch } from '../src/lib/limitBoost.js';
 
 const MIN = 60 * 1000;
 const TODAY = '2026-11-27';
@@ -78,30 +79,72 @@ test('기다리는 사이 하드코어를 켜면 올리기는 버린다', () => 
   assert.equal(settled.limit_raise_request, null);
 });
 
-test('기본값으로 계속 쓰기를 고른 올리기는 다음 날에도 남는다', () => {
-  const queued = planSettingsSave({
+const editDefault = (current, minutes, raiseReason = null) =>
+  planSettingsSave({
     accessState: ACCESS_STATE.online,
-    current: BASE,
-    patch: { daily_limit_ms: 500 * MIN },
+    current,
+    patch: { daily_limit_ms: minutes * MIN },
     today: TODAY,
     nowMs: NOW,
-    raiseReason: '주간으로',
-    keepRaise: true
+    raiseReason,
+    asDefault: true
   });
-  assert.equal(queued.settings.limit_raise_request.keep, true);
-  const applied = settleSettings(queued.settings, TODAY, NOW + LIMIT_RAISE_DELAY_MS);
+
+/** 30분 기본에 오늘만 60분으로 올라가 있는 상태. */
+const raisedForToday = () =>
+  settleSettings(
+    save(BASE, { daily_limit_ms: 60 * MIN }, '오늘만').settings,
+    TODAY,
+    NOW + LIMIT_RAISE_DELAY_MS
+  );
+
+test('오늘만 올린 안쪽에서 기본 한도를 바꾸면 오늘은 그대로고 돌아갈 값만 바뀐다', () => {
+  const boosted = raisedForToday();
+  assert.equal(defaultLimit(boosted).daily_limit_ms, 30 * MIN);
+  const plan = editDefault(boosted, 45);
+  assert.equal(plan.action, 'server');
+  assert.equal(plan.settings.daily_limit_ms, 60 * MIN);
+  assert.equal(defaultLimit(plan.settings).daily_limit_ms, 45 * MIN);
+  assert.equal(plan.patch.daily_limit_ms, 60 * MIN);
+  assert.equal(plan.patch.limit_base.daily_limit_ms, 45 * MIN);
+  assert.equal(settleSettings(plan.settings, '2026-11-28', NOW).daily_limit_ms, 45 * MIN);
+  // 하드코어 중에는 내일부터 느슨해지는 것도 막는다.
+  assert.equal(editDefault({ ...boosted, hardcore_mode: true }, 45).action, 'blocked');
+});
+
+test('오늘 한도보다 높은 기본 한도는 10분 기다린 뒤 계속 남는다', () => {
+  const boosted = raisedForToday();
+  assert.equal(editDefault(boosted, 500).action, 'needsReason');
+  const queued = editDefault(boosted, 500, '주간으로').settings;
+  assert.equal(queued.limit_raise_request.keep, true);
+  assert.equal(queued.daily_limit_ms, 60 * MIN);
+  const applied = settleSettings(queued, TODAY, NOW + 2 * LIMIT_RAISE_DELAY_MS);
   assert.equal(applied.daily_limit_ms, 500 * MIN);
   assert.equal(applied.limit_boost_date, null);
   assert.equal(applied.limit_base, null);
   assert.equal(
-    settleSettings(applied, '2026-11-28', NOW + LIMIT_RAISE_DELAY_MS).daily_limit_ms,
+    settleSettings(applied, '2026-11-28', NOW + 2 * LIMIT_RAISE_DELAY_MS).daily_limit_ms,
     500 * MIN
   );
-  // 고르지 않으면 지금처럼 오늘만이다.
-  const todayOnly = settleSettings(
-    save(BASE, { daily_limit_ms: 500 * MIN }, '피곤함').settings,
-    TODAY,
-    NOW + LIMIT_RAISE_DELAY_MS
-  );
-  assert.equal(todayOnly.limit_boost_date, TODAY);
+});
+
+test('기본 한도를 오늘 한도까지 내리면 바로 적용되고 오늘만 표시는 끝난다', () => {
+  const plan = editDefault(raisedForToday(), 60);
+  assert.equal(plan.settings.daily_limit_ms, 60 * MIN);
+  assert.equal(plan.settings.limit_boost_date, null);
+  assert.equal(plan.settings.limit_base, null);
+  assert.equal(editDefault(BASE, 20).settings.daily_limit_ms, 20 * MIN);
+});
+
+test('오늘만 올리기 칸은 방식에 맞는 칸 하나만 바꾼다', () => {
+  const weekly = { ...BASE, daily_limit_reset_frequency: 'weekly', weekly_limit_ms: 840 * MIN };
+  assert.deepEqual(todayLimitPatch(weekly, 1200, 2), { weekly_limit_ms: 1200 * MIN });
+  const byDay = {
+    ...BASE,
+    daily_limit_reset_frequency: 'by_day',
+    daily_limit_by_day: { 0: 60, 1: 60, 2: 60 }
+  };
+  assert.deepEqual(todayLimitPatch(byDay, 90, 2).daily_limit_by_day, { 0: 60, 1: 60, 2: 90 });
+  assert.equal(todayLimitMinutes({ ...byDay, ...todayLimitPatch(byDay, 90, 2) }, 2), 90);
+  assert.equal(todayLimitMinutes(weekly, 2), 840);
 });

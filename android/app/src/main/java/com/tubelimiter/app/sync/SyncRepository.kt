@@ -80,13 +80,14 @@ class SyncRepository(
     suspend fun saveSettings(
         transform: (Settings) -> Settings,
         raiseReason: String? = null,
-        keepRaise: Boolean = false,
+        /** [transform]이 만든 한도가 기본 한도인가(limit/LimitRaise.kt planSettingsEdit). */
+        asDefault: Boolean = false,
     ): SettingsSaveResult {
         val stored = settingsStore.settings.first()
         val now = System.currentTimeMillis()
         // 판정은 순수 함수가 한다 — 지난 상향 되돌리기, 올리기는 10분 대기로, 하드코어, 오늘만 표식까지
         // 순서가 계약이라 한 곳에 있다(limit/LimitRaise.kt planSettingsEdit).
-        val plan = planSettingsEdit(stored, transform, effectiveDate(now).toString(), now, raiseReason, keepRaise)
+        val plan = planSettingsEdit(stored, transform, effectiveDate(now).toString(), now, raiseReason, asDefault)
         val next = when (plan) {
             SettingsEditPlan.NeedsRaiseReason -> return SettingsSaveResult.NeedsRaiseReason
             is SettingsEditPlan.Rejected -> return SettingsSaveResult.Rejected(plan.violations)
